@@ -6,7 +6,8 @@ project:
 remote: git@github-kamal:kamalpreet11/kaps.git
 ci: none
 agents: [claude]
-commands: {}
+commands:
+  test: node --test "tools/**/*.test.mjs" && node tools/privacy-scan/scan.mjs
 harness:
   name: bittergourd
   version: 0.3.1
