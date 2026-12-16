@@ -1,0 +1,12 @@
+# Bittergourd manifest. Single source of truth for this project's harness.
+# commands.build and commands.test are what `gourd verify` runs; set them when the project has code.
+project:
+  name: Kaps
+  slug: kaps
+remote: git@github-kamal:kamalpreet11/kaps.git
+ci: none
+agents: [claude]
+commands: {}
+harness:
+  name: bittergourd
+  version: 0.3.1

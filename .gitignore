@@ -1,0 +1,13 @@
+# Secrets: commit only .env.example files
+.env
+.env.*
+!.env.example
+
+# Machine-local: where Bittergourd lives
+.gourd/local/
+
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.log
