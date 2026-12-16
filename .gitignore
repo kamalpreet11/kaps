@@ -11,3 +11,31 @@
 .vscode/*
 !.vscode/extensions.json
 *.log
+
+# Privacy: personal terms the privacy scan looks for. Never commit this file.
+.privacy/local-terms.txt
+
+# Secrets and signing material (iOS profiles carry device UDIDs and team IDs)
+secrets/
+*.pem
+*.key
+*.p8
+*.p12
+*.pfx
+*.cer
+*.mobileprovision
+*.provisionprofile
+*.keystore
+*.jks
+
+# Xcode per-user state
+xcuserdata/
+*.xcuserstate
+
+# Device backups, crash logs and local data
+*.ips
+*.crash
+*.db
+*.sqlite
+*.sqlite3
+*.local.*

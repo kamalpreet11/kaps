@@ -1,0 +1,7 @@
+# Commits exempt from the privacy scan's identity check (author and committer
+# email). Only that check: their files and messages are still scanned.
+# One `commit <full sha>` per line, with the reason above it.
+
+# The scaffold commit predates the noreply identity. It was already public
+# when the scan was added, and the owner chose not to rewrite main.
+commit 7e9f73bf346688ccb3dd09452d1efa91268b7902
