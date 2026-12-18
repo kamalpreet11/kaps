@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -91,12 +91,34 @@ test("build makes kaps-notify, a signed armv6 tool for posting notifications on 
   assert.match(loadCommands(NOTIFY), /LC_CODE_SIGNATURE/, "kaps-notify is not signed");
 });
 
-test("make screenshot asks Kaps for a screenshot and copies it to build/", () => {
+test("make screenshot checks for a dev build and copies the picture from outside the USB-shared folder", () => {
   const r = make("-n", "screenshot");
   assert.equal(r.status, 0, r.stderr);
-  for (const want of ["kaps-notify dev.kaps.screenshot", "/var/mobile/Media/kaps-screenshot.png", "build/screenshot.png"]) {
+  for (const want of [
+    "/var/kaps/Kaps.app/DevTools",
+    "make install DEV=1",
+    "kaps-notify dev.kaps.screenshot",
+    "/var/mobile/Library/Caches/kaps-screenshot.png",
+    "build/screenshot.png",
+  ]) {
     assert.ok(r.stdout.includes(want), `screenshot does not mention ${want}:\n${r.stdout}`);
   }
+  assert.ok(!r.stdout.includes("/var/mobile/Media"), "screenshots must not go to the USB-shared Media folder");
+});
+
+test("a normal build leaves the screenshot listener out", toolchain, () => {
+  build();
+  assert.ok(!readFileSync(EXE).includes("dev.kaps.screenshot"), "the screenshot listener is in a normal build");
+  assert.ok(!existsSync(join(APP, "DevTools")), "a normal build carries the DevTools marker");
+});
+
+test("a DEV=1 build includes the screenshot listener and marks the bundle", toolchain, () => {
+  const out = "build/dev-test";
+  const r = make("build", "DEV=1", `BUILD=${out}`);
+  assert.equal(r.status, 0, `make build DEV=1 failed:\n${r.stdout}\n${r.stderr}`);
+  const exe = join(root, out, "Kaps.app/Kaps");
+  assert.ok(readFileSync(exe).includes("dev.kaps.screenshot"), "the DEV=1 build has no screenshot listener");
+  assert.ok(existsSync(join(root, out, "Kaps.app/DevTools")), "the DEV=1 build has no DevTools marker");
 });
 
 test("make doctor reports a missing SDK path", () => {

@@ -10,6 +10,7 @@ Kaps will be a personal AI assistant running on an old iPod touch 2nd generation
 | `lib/kaps/` | The shared C library: the redirect rule, page navigation, app slots, clock text, power rules and brightness curve. It builds for the iPod, linked into the app and the tweak, and for the Mac, where `lib/kaps/tests/` tests it |
 | `tweak/` | `KapsTweak.m`, the SpringBoard tweak, and `KapsTweak.plist`, the filter that loads it into SpringBoard only |
 | `tools/kaps-notify/` | A small command-line tool that posts a Darwin notification on the iPod, used by `make screenshot` |
+| `build/`, `build/dev/` | Build output. `make DEV=1` builds into `build/dev/` with developer aids such as the screenshot listener; everyday builds go to `build/` without them |
 | `Makefile` | `doctor`, `sdk`, `toolchain`, `build`, `test`, `install`, `uninstall`, `screenshot` and `clean` |
 | `tools/toolchain/` | Node tests for the build output and the Makefile |
 | `tools/privacy-scan/` | The privacy scan |
@@ -34,7 +35,7 @@ flowchart LR
   K[Kaps] -- "dev.kaps.exit-to-ios" --> T[KapsTweak in SpringBoard]
   K -- "dev.kaps.opened" --> T
   T -- "dev.kaps.show-home" --> K
-  N[kaps-notify over SSH] -- "dev.kaps.screenshot" --> K
+  N[kaps-notify over SSH] -- "dev.kaps.screenshot, DEV=1 builds only" --> K
 ```
 
 System → Settings → Exit to iOS posts `dev.kaps.exit-to-ios` and quits. The tweak then stops redirecting until Kaps posts `dev.kaps.opened`, which it does every time it comes to the front. A respring or reboot also clears exit mode.

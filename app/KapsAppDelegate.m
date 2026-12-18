@@ -1,7 +1,9 @@
 #import "KapsAppDelegate.h"
 
 #import "KapsPower.h"
+#ifdef KAPS_DEV
 #import "KapsScreenshot.h"
+#endif
 #import "KapsShellController.h"
 #include "redirect.h"
 #include "version.h"
@@ -26,7 +28,9 @@ static void on_show_home(CFNotificationCenterRef center, void *observer, CFStrin
   CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), self, on_show_home,
                                   CFSTR(KAPS_NOTIFY_SHOW_HOME), NULL,
                                   CFNotificationSuspensionBehaviorDeliverImmediately);
+#ifdef KAPS_DEV
   [KapsScreenshot listen];
+#endif
   NSLog(@"Kaps %s started", kaps_version_string());
   return YES;
 }

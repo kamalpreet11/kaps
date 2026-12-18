@@ -1,10 +1,12 @@
 #import "KapsScreenshot.h"
 
+#ifdef KAPS_DEV
+
 #import <UIKit/UIKit.h>
 #include <dlfcn.h>
 
 #define SCREENSHOT_NOTIFICATION "dev.kaps.screenshot"
-#define SCREENSHOT_PATH @"/var/mobile/Media/kaps-screenshot.png"
+#define SCREENSHOT_PATH @"/var/mobile/Library/Caches/kaps-screenshot.png"
 
 static void on_screenshot(CFNotificationCenterRef center, void *observer, CFStringRef name, const void *object,
                           CFDictionaryRef info) {
@@ -30,3 +32,5 @@ static void on_screenshot(CFNotificationCenterRef center, void *observer, CFStri
 }
 
 @end
+
+#endif

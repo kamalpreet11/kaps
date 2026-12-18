@@ -16,13 +16,17 @@ LDID         ?= ldid
 IPOD         ?= kaps-ipod
 # Local port of the USB tunnel the kaps-ipod SSH alias uses. Empty: no tunnel.
 TUNNEL_PORT  ?= 2222
+# DEV=1 builds in developer aids such as the screenshot listener. Leave it off
+# for everyday installs.
+DEV          ?= 0
 
 # cctools-port, pinned: the ld64 that still links armv6 (docs/adr/0005-armv6-toolchain.md).
 CCTOOLS_REPO   := https://github.com/tpoechtrager/cctools-port.git
 CCTOOLS_COMMIT := 7c795a0577400813459beed403ac1399197cd9a5
 IOS_LD         := $(TOOLCHAIN)/bin/arm-apple-darwin11-ld
 
-BUILD   := build
+# DEV=1 builds go to their own folder, so the two kinds never mix.
+BUILD   ?= $(if $(filter 1,$(DEV)),build/dev,build)
 OBJ     := $(BUILD)/obj
 APP     := $(BUILD)/Kaps.app
 TWEAK   := $(BUILD)/KapsTweak.dylib
@@ -34,7 +38,8 @@ TWEAK_DIR     := /var/kaps/tweak
 SUBSTRATE_DIR := /Library/MobileSubstrate/DynamicLibraries
 
 DEFINES     := -DKAPS_VERSION=\"$(VERSION)\"
-IOS_CFLAGS  := -target armv6-apple-ios$(MIN_IOS) -isysroot $(SDK) -fno-objc-arc -Os -Wall -Ilib/kaps $(DEFINES) -MMD -MP
+DEV_FLAGS   := $(if $(filter 1,$(DEV)),-DKAPS_DEV)
+IOS_CFLAGS  := -target armv6-apple-ios$(MIN_IOS) -isysroot $(SDK) -fno-objc-arc -Os -Wall -Ilib/kaps $(DEFINES) $(DEV_FLAGS) -MMD -MP
 IOS_LDFLAGS := -arch armv6 -iphoneos_version_min $(MIN_IOS) -syslibroot $(SDK)
 HOST_CFLAGS := -Wall -Werror -Ilib/kaps $(DEFINES)
 
@@ -50,12 +55,16 @@ APP_OBJ   := $(patsubst %,$(OBJ)/ios/%.o,$(APP_SRC))
 TWEAK_OBJ := $(patsubst %,$(OBJ)/ios/%.o,$(TWEAK_SRC))
 NOTIFY_OBJ := $(OBJ)/ios/tools/kaps-notify/kaps-notify.c.o
 
-.PHONY: build doctor sdk toolchain test install uninstall screenshot clean
+.PHONY: build doctor sdk toolchain test install uninstall screenshot clean dev-marker
 .DEFAULT_GOAL := build
 
-build: doctor $(APP)/Kaps $(APP)/Info.plist $(APP)/Wallpaper.png $(TWEAK) $(FILTER) $(NOTIFY)
+build: doctor $(APP)/Kaps dev-marker $(APP)/Info.plist $(APP)/Wallpaper.png $(TWEAK) $(FILTER) $(NOTIFY)
 
 # --- iPod (armv6) -------------------------------------------------------
+
+# A DEV=1 bundle carries a DevTools file, so make screenshot can tell what is installed.
+dev-marker: $(APP)/Kaps
+	if [ "$(DEV)" = 1 ]; then touch $(APP)/DevTools; else rm -f $(APP)/DevTools; fi
 
 $(OBJ)/ios/%.o: % Makefile
 	mkdir -p $(dir $@)
@@ -126,10 +135,14 @@ install: build
 	  su mobile -c uicache && sbreload'
 	echo "installed Kaps $(VERSION) on $(IPOD); SpringBoard restarted"
 
-# Asks Kaps (which must be in front) for a screenshot and copies it to build/.
+# Asks Kaps (which must be in front, from make install DEV=1) for a screenshot
+# and copies it to build/. The picture stays out of the USB-shared Media folder.
 screenshot:
+	ssh $(IPOD) 'test -f /var/kaps/Kaps.app/DevTools' || \
+	  { echo "Kaps on the iPod has no screenshot listener: run make install DEV=1 first"; exit 1; }
 	ssh $(IPOD) '/var/kaps/bin/kaps-notify dev.kaps.screenshot && sleep 2'
-	scp -O -q $(IPOD):/var/mobile/Media/kaps-screenshot.png $(BUILD)/screenshot.png
+	mkdir -p $(BUILD)
+	scp -O -q $(IPOD):/var/mobile/Library/Caches/kaps-screenshot.png $(BUILD)/screenshot.png
 	echo "saved   $(BUILD)/screenshot.png"
 
 # Removes Kaps and its tweak from the iPod and restarts SpringBoard to stock.
