@@ -2,6 +2,17 @@
 
 Use this page to bring the iPod back to a clean, stock iOS 4.2.1 whatever state it's in: a broken jailbreak, a boot loop, or an app that won't let go of the screen. The whole thing takes about 20 minutes and needs only a Mac with Finder.
 
+## Get out of Kaps without a restore
+
+Kaps takes over the Home button, but none of these ways out erases anything. Try them in this order:
+
+1. **Exit to iOS.** In Kaps, swipe down, then tap Settings → Exit to iOS. The iOS home screen appears, and Home goes there too until you open Kaps again or the iPod restarts.
+2. **Remove Kaps over SSH.** From the Mac, run `make uninstall`. It deletes Kaps and its tweak and restarts SpringBoard to stock. By hand, the same thing is `rm -f /Library/MobileSubstrate/DynamicLibraries/KapsTweak.*` as root, then `sbreload`.
+3. **Substrate safe mode.** Hold volume up while the iPod boots, and keep holding until the home screen appears. iOS starts with every tweak off, Kaps's included. Restart normally to leave it.
+4. **Restore stock iOS**, as described below, when nothing else works.
+
+If Kaps itself crashes, the iPod shows the iOS home screen and stays there until Home is pressed or the iPod is unlocked.
+
 ## The device
 
 | | |

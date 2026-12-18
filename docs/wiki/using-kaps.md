@@ -1,0 +1,43 @@
+# Using Kaps
+
+How to get around Kaps on the iPod: the pages, the System page, and what Power does.
+
+## Getting to Kaps
+
+The iPod opens Kaps after it boots and every time you unlock it. Pressing Home anywhere brings you back to Kaps. Pressing Home inside Kaps returns to its Home page.
+
+## The pages
+
+Home shows the wallpaper with the time and date. The clock follows the iPod's 24-Hour Time setting (Settings → General → Date & Time).
+
+From Home, swipe to open a page, and swipe the opposite way or press Home to come back:
+
+| Swipe | Page |
+| --- | --- |
+| Down | System |
+| Up | Input, reserved for text and voice |
+| Left or right | App slots. Each says "No app assigned" until there are apps |
+
+## The System page
+
+Swipe down from Home. Apps, Gallery and Wallpapers say "Coming later".
+
+**Settings** shows the Kaps version, and **Exit to iOS**. Exit to iOS shows the stock iOS home screen, and Home goes there too until you tap the Kaps icon or restart the iPod.
+
+**Power** shows:
+
+| Row | What it does |
+| --- | --- |
+| Battery, Power | The battery level, and whether the iPod is charging, full or on battery |
+| Stay awake on charger | On the charger, the screen never turns off by itself. On battery, the iOS Auto-Lock setting applies either way |
+| Dim in the dark | Kaps dims the screen when the room gets dark and brings it back when it's light, with a short fade |
+| Lowest | The dimmest Kaps goes in the dark |
+| Light sensor | The current light reading. Around 150 is a lit room; a hand over the top of the iPod reads under 5 |
+
+Kaps hands brightness back to iOS whenever it isn't in front or the iPod locks, so the brightness slider in iOS Settings applies everywhere else.
+
+## When it goes wrong
+
+- **Home goes to the iOS home screen.** Exit to iOS is on. Tap the Kaps icon to turn it off.
+- **Kaps won't let you reach iOS.** Use Exit to iOS, or one of the other ways out in [Recovering the iPod](recovery.md).
+- **Light sensor says "Not available".** This iOS doesn't offer the sensor to Kaps. Kaps then dims between 22:00 and 07:00 instead.

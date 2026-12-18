@@ -26,23 +26,34 @@ BUILD   := build
 OBJ     := $(BUILD)/obj
 APP     := $(BUILD)/Kaps.app
 TWEAK   := $(BUILD)/KapsTweak.dylib
+FILTER  := $(BUILD)/KapsTweak.plist
+NOTIFY  := $(BUILD)/kaps-notify
 APP_DIR := /var/kaps/Kaps.app
+# The tweak also lives on the data partition; Substrate's folder links to it.
+TWEAK_DIR     := /var/kaps/tweak
+SUBSTRATE_DIR := /Library/MobileSubstrate/DynamicLibraries
 
 DEFINES     := -DKAPS_VERSION=\"$(VERSION)\"
 IOS_CFLAGS  := -target armv6-apple-ios$(MIN_IOS) -isysroot $(SDK) -fno-objc-arc -Os -Wall -Ilib/kaps $(DEFINES) -MMD -MP
 IOS_LDFLAGS := -arch armv6 -iphoneos_version_min $(MIN_IOS) -syslibroot $(SDK)
 HOST_CFLAGS := -Wall -Werror -Ilib/kaps $(DEFINES)
 
-LIB_SRC   := lib/kaps/version.c
-APP_SRC   := app/main.m app/KapsAppDelegate.m $(LIB_SRC)
-TWEAK_SRC := tweak/kaps_tweak.c
+LIB_MODULES := version redirect nav slots clock power brightness
+LIB_SRC     := $(patsubst %,lib/kaps/%.c,$(LIB_MODULES))
+HOST_TESTS  := $(patsubst %,$(BUILD)/host/%_test,$(LIB_MODULES))
+APP_SRC   := app/main.m app/KapsAppDelegate.m app/KapsShellController.m app/KapsHomeView.m \
+             app/KapsPlaceholderView.m app/KapsAppPages.m app/KapsSystemController.m \
+             app/KapsSettingsController.m app/KapsPowerController.m app/KapsPower.m \
+             app/KapsLightSensor.m app/KapsScreenshot.m $(LIB_SRC)
+TWEAK_SRC := tweak/KapsTweak.m lib/kaps/redirect.c
 APP_OBJ   := $(patsubst %,$(OBJ)/ios/%.o,$(APP_SRC))
 TWEAK_OBJ := $(patsubst %,$(OBJ)/ios/%.o,$(TWEAK_SRC))
+NOTIFY_OBJ := $(OBJ)/ios/tools/kaps-notify/kaps-notify.c.o
 
-.PHONY: build doctor sdk toolchain test install clean
+.PHONY: build doctor sdk toolchain test install uninstall screenshot clean
 .DEFAULT_GOAL := build
 
-build: doctor $(APP)/Kaps $(APP)/Info.plist $(TWEAK)
+build: doctor $(APP)/Kaps $(APP)/Info.plist $(APP)/Wallpaper.png $(TWEAK) $(FILTER) $(NOTIFY)
 
 # --- iPod (armv6) -------------------------------------------------------
 
@@ -62,23 +73,39 @@ $(APP)/Info.plist: app/Info.plist Makefile
 	sed 's/@VERSION@/$(VERSION)/g' $< > $@
 	plutil -lint -s $@
 
+$(APP)/Wallpaper.png: app/Wallpaper.png
+	mkdir -p $(dir $@)
+	cp $< $@
+
 $(TWEAK): $(TWEAK_OBJ)
 	mkdir -p $(dir $@)
-	$(IOS_LD) $(IOS_LDFLAGS) -dylib -install_name /Library/MobileSubstrate/DynamicLibraries/KapsTweak.dylib \
-	  $^ -lSystem -o $@
+	$(IOS_LD) $(IOS_LDFLAGS) -dylib -install_name $(SUBSTRATE_DIR)/KapsTweak.dylib \
+	  $^ -lSystem -lobjc -framework Foundation -framework CoreFoundation -framework UIKit -o $@
 	$(LDID) -S $@
 	echo "built   $@"
 
--include $(APP_OBJ:.o=.d) $(TWEAK_OBJ:.o=.d)
+$(NOTIFY): $(NOTIFY_OBJ)
+	mkdir -p $(dir $@)
+	$(IOS_LD) $(IOS_LDFLAGS) $(SDK)/usr/lib/crt1.o $^ -lSystem -o $@
+	$(LDID) -S $@
+	echo "built   $@"
+
+$(FILTER): tweak/KapsTweak.plist
+	mkdir -p $(dir $@)
+	plutil -lint -s $<
+	cp $< $@
+
+-include $(APP_OBJ:.o=.d) $(TWEAK_OBJ:.o=.d) $(NOTIFY_OBJ:.o=.d)
 
 # --- Mac (host tests) ---------------------------------------------------
 
-test: $(BUILD)/host/version_test
-	$(BUILD)/host/version_test
+# Each library module has a test in lib/kaps/tests/<module>_test.c.
+test: $(HOST_TESTS)
+	@status=0; for t in $(HOST_TESTS); do $$t || status=1; done; exit $$status
 
-$(BUILD)/host/version_test: $(LIB_SRC) lib/kaps/version.h lib/kaps/tests/version_test.c Makefile
+$(BUILD)/host/%_test: lib/kaps/%.c lib/kaps/%.h lib/kaps/tests/%_test.c lib/kaps/tests/check.h Makefile
 	mkdir -p $(dir $@)
-	$(HOST_CC) $(HOST_CFLAGS) $(LIB_SRC) lib/kaps/tests/version_test.c -o $@
+	$(HOST_CC) $(HOST_CFLAGS) lib/kaps/$*.c lib/kaps/tests/$*_test.c -o $@
 
 # --- Install over SSH ---------------------------------------------------
 
@@ -89,10 +116,27 @@ install: build
 	  echo "starting USB tunnel on port $(TUNNEL_PORT)"; \
 	  (iproxy $(TUNNEL_PORT):22 >/dev/null 2>&1 &); sleep 1; \
 	fi
-	ssh $(IPOD) 'rm -rf $(APP_DIR) && mkdir -p $(dir $(APP_DIR))'
+	ssh $(IPOD) 'rm -rf $(APP_DIR) $(TWEAK_DIR) && mkdir -p $(dir $(APP_DIR)) $(TWEAK_DIR)'
 	scp -O -q -r $(APP) $(IPOD):$(dir $(APP_DIR))
-	ssh $(IPOD) 'ln -sfn $(APP_DIR) /Applications/Kaps.app && su mobile -c uicache'
-	echo "installed Kaps $(VERSION) on $(IPOD)"
+	scp -O -q $(TWEAK) $(FILTER) $(IPOD):$(TWEAK_DIR)/
+	ssh $(IPOD) 'mkdir -p /var/kaps/bin' && scp -O -q $(NOTIFY) $(IPOD):/var/kaps/bin/
+	ssh $(IPOD) 'ln -sfn $(APP_DIR) /Applications/Kaps.app && \
+	  ln -sfn $(TWEAK_DIR)/KapsTweak.dylib $(SUBSTRATE_DIR)/KapsTweak.dylib && \
+	  ln -sfn $(TWEAK_DIR)/KapsTweak.plist $(SUBSTRATE_DIR)/KapsTweak.plist && \
+	  su mobile -c uicache && sbreload'
+	echo "installed Kaps $(VERSION) on $(IPOD); SpringBoard restarted"
+
+# Asks Kaps (which must be in front) for a screenshot and copies it to build/.
+screenshot:
+	ssh $(IPOD) '/var/kaps/bin/kaps-notify dev.kaps.screenshot && sleep 2'
+	scp -O -q $(IPOD):/var/mobile/Media/kaps-screenshot.png $(BUILD)/screenshot.png
+	echo "saved   $(BUILD)/screenshot.png"
+
+# Removes Kaps and its tweak from the iPod and restarts SpringBoard to stock.
+uninstall:
+	ssh $(IPOD) 'rm -f $(SUBSTRATE_DIR)/KapsTweak.dylib $(SUBSTRATE_DIR)/KapsTweak.plist /Applications/Kaps.app && \
+	  rm -rf /var/kaps && su mobile -c uicache && sbreload'
+	echo "removed Kaps from $(IPOD)"
 
 # --- Toolchain setup ----------------------------------------------------
 
