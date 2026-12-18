@@ -3,7 +3,7 @@
 1. Clone the repo and run `.gourd/bin/gourd doctor`. It lists the tools this project needs and anything missing on your machine.
 2. Run `.gourd/bin/gourd sync` once per clone. It turns on the git hooks.
 3. Run `.gourd/bin/gourd verify`. It builds the code, runs the tests and checks the plan and docs.
-4. To build for the iPod, follow [Building and installing Kaps](building-and-installing.md). If the iPod needs a clean start, see [Recovering the iPod](recovery.md).
+4. To build for the iPod, follow [Building and installing Kaps](building-and-installing.md). [Using Kaps](using-kaps.md) shows how to get around it on the iPod. If the iPod needs a clean start, see [Recovering the iPod](recovery.md).
 
 ## How work happens
 

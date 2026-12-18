@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -20,6 +20,9 @@ const toolchain = existsSync(SDK) && existsSync(LD) ? {} : { skip: "no SDK or li
 const APP = join(root, "build/Kaps.app");
 const EXE = join(APP, "Kaps");
 const DYLIB = join(root, "build/KapsTweak.dylib");
+const FILTER = join(root, "build/KapsTweak.plist");
+const WALLPAPER = join(APP, "Wallpaper.png");
+const NOTIFY = join(root, "build/kaps-notify");
 
 let built;
 function build() {
@@ -58,6 +61,66 @@ test("build links an armv6 dylib", toolchain, () => {
   assert.match(run("otool", ["-hv", DYLIB]).stdout, /\bDYLIB\b/);
 });
 
+test("the tweak ships with a filter that loads it only into SpringBoard", toolchain, () => {
+  build();
+  assert.ok(existsSync(FILTER), "build/KapsTweak.plist is missing");
+  assert.equal(run("plutil", ["-lint", FILTER]).status, 0, "KapsTweak.plist does not lint");
+  const bundles = JSON.parse(run("plutil", ["-extract", "Filter.Bundles", "json", "-o", "-", FILTER]).stdout);
+  assert.deepEqual(bundles, ["com.apple.springboard"]);
+});
+
+test("the tweak is a signed armv6 dylib that uses the Objective-C runtime", toolchain, () => {
+  build();
+  assert.match(loadCommands(DYLIB), /LC_CODE_SIGNATURE/, "the tweak is not signed");
+  assert.match(run("otool", ["-L", DYLIB]).stdout, /libobjc/, "the tweak does not link libobjc");
+});
+
+test("the app bundle carries a full-screen wallpaper image", toolchain, () => {
+  build();
+  assert.ok(existsSync(WALLPAPER), "build/Kaps.app/Wallpaper.png is missing");
+  const out = run("sips", ["-g", "pixelWidth", "-g", "pixelHeight", WALLPAPER]).stdout;
+  assert.match(out, /pixelWidth: 320/);
+  assert.match(out, /pixelHeight: 480/);
+});
+
+test("build makes kaps-notify, a signed armv6 tool for posting notifications on the iPod", toolchain, () => {
+  build();
+  assert.ok(existsSync(NOTIFY), "build/kaps-notify is missing");
+  assert.equal(archs(NOTIFY), "armv6");
+  assert.match(run("otool", ["-hv", NOTIFY]).stdout, /\bEXECUTE\b/);
+  assert.match(loadCommands(NOTIFY), /LC_CODE_SIGNATURE/, "kaps-notify is not signed");
+});
+
+test("make screenshot checks for a dev build and copies the picture from outside the USB-shared folder", () => {
+  const r = make("-n", "screenshot");
+  assert.equal(r.status, 0, r.stderr);
+  for (const want of [
+    "/var/kaps/Kaps.app/DevTools",
+    "make install DEV=1",
+    "kaps-notify dev.kaps.screenshot",
+    "/var/mobile/Library/Caches/kaps-screenshot.png",
+    "build/screenshot.png",
+  ]) {
+    assert.ok(r.stdout.includes(want), `screenshot does not mention ${want}:\n${r.stdout}`);
+  }
+  assert.ok(!r.stdout.includes("/var/mobile/Media"), "screenshots must not go to the USB-shared Media folder");
+});
+
+test("a normal build leaves the screenshot listener out", toolchain, () => {
+  build();
+  assert.ok(!readFileSync(EXE).includes("dev.kaps.screenshot"), "the screenshot listener is in a normal build");
+  assert.ok(!existsSync(join(APP, "DevTools")), "a normal build carries the DevTools marker");
+});
+
+test("a DEV=1 build includes the screenshot listener and marks the bundle", toolchain, () => {
+  const out = "build/dev-test";
+  const r = make("build", "DEV=1", `BUILD=${out}`);
+  assert.equal(r.status, 0, `make build DEV=1 failed:\n${r.stdout}\n${r.stderr}`);
+  const exe = join(root, out, "Kaps.app/Kaps");
+  assert.ok(readFileSync(exe).includes("dev.kaps.screenshot"), "the DEV=1 build has no screenshot listener");
+  assert.ok(existsSync(join(root, out, "Kaps.app/DevTools")), "the DEV=1 build has no DevTools marker");
+});
+
 test("make doctor reports a missing SDK path", () => {
   const missing = "/nonexistent/iPhoneOS5.1.sdk";
   const r = make("doctor", `SDK=${missing}`);
@@ -77,6 +140,19 @@ test("make install dry run targets kaps-ipod and runs uicache", () => {
   const r = make("-n", "install");
   assert.equal(r.status, 0, r.stderr);
   for (const want of ["kaps-ipod", "scp -O", "/var/kaps/Kaps.app", "/Applications/Kaps.app", "uicache"]) {
+    assert.ok(r.stdout.includes(want), `install does not mention ${want}:\n${r.stdout}`);
+  }
+});
+
+test("make install links the tweak and its filter into Substrate and restarts SpringBoard", () => {
+  const r = make("-n", "install");
+  assert.equal(r.status, 0, r.stderr);
+  for (const want of [
+    "/var/kaps/tweak",
+    "/Library/MobileSubstrate/DynamicLibraries/KapsTweak.dylib",
+    "/Library/MobileSubstrate/DynamicLibraries/KapsTweak.plist",
+    "sbreload",
+  ]) {
     assert.ok(r.stdout.includes(want), `install does not mention ${want}:\n${r.stdout}`);
   }
 });

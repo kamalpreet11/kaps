@@ -81,11 +81,19 @@ The first connection after a jailbreak takes a minute or so while the iPod gener
 
 | Command | What it does |
 | --- | --- |
-| `make build` | Runs `make doctor`, then builds `build/Kaps.app` (armv6, minimum iOS 4.2, signed with `ldid`) and `build/KapsTweak.dylib`. This is the default target. |
+| `make build` | Runs `make doctor`, then builds `build/Kaps.app` (armv6, minimum iOS 4.2, signed with `ldid`), the SpringBoard tweak `build/KapsTweak.dylib` with its filter `build/KapsTweak.plist`, and the `build/kaps-notify` helper. This is the default target. |
 | `make test` | Builds the shared C library and its tests for the Mac and runs them |
-| `make install` | Builds, copies the app to `/var/kaps/Kaps.app` on the iPod, links it as `/Applications/Kaps.app` and runs `uicache` so the icon appears |
+| `make install` | Builds, copies everything to `/var/kaps/` on the iPod, links the app into `/Applications` and the tweak into `/Library/MobileSubstrate/DynamicLibraries`, runs `uicache`, and restarts SpringBoard |
+| `make uninstall` | Removes Kaps, its tweak and `/var/kaps/` from the iPod and restarts SpringBoard to stock |
+| `make screenshot` | Asks Kaps for a picture of the screen and copies it to `build/screenshot.png`. Kaps has to be in front, from a `DEV=1` install |
 | `make clean` | Deletes `build/` |
 
-The app lives on the data partition because the iPod's system partition is full. `/Applications/Kaps.app` is a link to it, which SpringBoard follows like a normal app.
+### Developer builds
 
-The app logs `Kaps <version> started` when it launches. To watch the iPod's log over USB, run `idevicesyslog`.
+`make build DEV=1` and `make install DEV=1` add developer aids to Kaps, for now the screenshot listener that `make screenshot` uses. They build into `build/dev/`, apart from everyday builds in `build/`. Any program on the iPod can ask the listener for a screenshot, so everyday installs leave it out. A `DEV=1` app carries a `DevTools` file in its bundle, and `make screenshot` stops with a message if the installed Kaps doesn't have it. The picture is saved in `/var/mobile/Library/Caches/`, which a computer can't read over USB, and `make screenshot` copies it over SSH.
+
+Everything lives on the data partition because the iPod's system partition is full. `/Applications/Kaps.app`, `KapsTweak.dylib` and `KapsTweak.plist` are links into `/var/kaps/`, which SpringBoard and MobileSubstrate follow like normal files.
+
+After `make install` restarts SpringBoard, the iPod shows the lock screen; unlock it and Kaps opens. The ways out of Kaps are in [Recovering the iPod](recovery.md).
+
+The app logs `Kaps <version> started` when it launches, and the tweak logs `KapsTweak loaded` when SpringBoard starts. To watch the iPod's log over USB, run `idevicesyslog`.
