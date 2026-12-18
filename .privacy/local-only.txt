@@ -1,0 +1,17 @@
+# Paths that must never be committed: third-party tools and device data.
+# Same syntax as .gitignore, and each one is also listed there. The privacy
+# scan fails if git would commit a file matching any of these patterns.
+
+# Legacy iOS Kit: a third-party jailbreak tool that saves SHSH blobs, logs and
+# device details (ECID, UDID) inside its own folder
+tools/Legacy-iOS-Kit*/
+
+# Apple restore images and SHSH blobs (blob file names carry the device's ECID)
+*.ipsw
+*.shsh
+*.shsh2
+
+# Apple SDKs and Xcode downloads: Apple's licence forbids redistributing them
+tools/sdk/
+*.dmg
+*.xip

@@ -12,6 +12,10 @@
 //                             email, Wi-Fi name, hostname). Never committed, never scanned.
 //   .privacy/allow.txt        tracked. `commit <sha>` exempts one commit from the
 //                             identity check (and only from that).
+//   .privacy/local-only.txt   tracked. .gitignore-style patterns for paths that hold
+//                             device data or third-party tools. The scan fails if git
+//                             would commit any file they match, even one forced past
+//                             .gitignore with `git add -f`.
 //
 // Run: node tools/privacy-scan/scan.mjs [repo]. See docs/wiki/privacy.md.
 
@@ -23,6 +27,7 @@ import { fileURLToPath } from "node:url";
 
 export const TERMS_FILE = ".privacy/local-terms.txt";
 export const ALLOW_FILE = ".privacy/allow.txt";
+export const LOCAL_ONLY_FILE = ".privacy/local-only.txt";
 const MAX_BYTES = 2 * 1024 * 1024;
 
 // --- rules ---------------------------------------------------------------
@@ -80,7 +85,8 @@ const RULES = [
     allow: (m) => /^(00[:-]){5}00$|^02([:-]00){5}$|^(ff[:-]){5}ff$/i.test(m[0]),
   },
   { rule: "udid", re: /\b[0-9A-F]{8}-[0-9A-F]{16}\b/gi },
-  { rule: "udid-legacy", re: /\b[0-9a-f]{40}\b/gi, line: /udid|uniquedeviceid/i },
+  { rule: "udid-legacy", re: /\b[0-9a-f]{40}\b/gi, line: /udid|uniquedeviceid|serial/i }, // USB lists the UDID as a serial number
+  { rule: "ecid", re: /\b(?:0x)?(?=[0-9a-f]*[0-9])[0-9a-f]{10,20}\b/gi, line: /ecid/i }, // chip ID, in hex or decimal
   {
     rule: "serial",
     re: /\bserial(?:[ _-]?(?:number|no))?\s*[:=]\s*["']?([A-Z0-9]{10,12})\b/gi,
@@ -183,8 +189,17 @@ export function scanRepo(root) {
   // What git would commit now: tracked files and untracked ones it doesn't ignore.
   const files = (git(root, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"]) || Buffer.alloc(0))
     .toString("utf8").split("\0").filter(Boolean);
+  // Files matching a local-only pattern, whether git ignores them or not.
+  const localOnly = new Set(existsSync(join(root, LOCAL_ONLY_FILE))
+    ? (git(root, ["ls-files", "-z", "--cached", "--others", "--ignored", `--exclude-from=${LOCAL_ONLY_FILE}`]) || Buffer.alloc(0))
+      .toString("utf8").split("\0").filter(Boolean)
+    : []);
   let fileCount = 0;
   for (const path of [...new Set(files)]) {
+    if (localOnly.has(path)) {
+      findings.push({ rule: "local-only", where: path, preview: `matches ${LOCAL_ONLY_FILE}: git-ignore it (and git rm --cached it if tracked)` });
+      continue;
+    }
     if (path === TERMS_FILE) {
       // Listed here means git would commit it: tracked, or not ignored.
       findings.push({ rule: "terms-file", where: TERMS_FILE, preview: "not git-ignored: add it to .gitignore (and git rm --cached it if tracked)" });

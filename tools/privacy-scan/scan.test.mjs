@@ -3,10 +3,10 @@
 // this file too.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
+import { mkdtempSync, writeFileSync, mkdirSync, rmSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { scanText, checkIdentity, mask, scanRepo } from "./scan.mjs";
 
@@ -25,6 +25,7 @@ const leaks = {
   mac: ["a4", "83", "e7", "12", "34", "56"].join(":"),
   udid: j("UDID ", "00008030", "-", "001A2B3C4D5E802E"),
   "udid-legacy": j("udid: ", "3f".repeat(20)),
+  ecid: j("ECID: 0x", "000002", "ab12c", "d34ef"),
   serial: j("Serial", " Number: ", "F4KJ8", "XYZQ1GH"),
   phone: j("call +", "4420", "79460018"),
 };
@@ -36,6 +37,16 @@ for (const [rule, text] of Object.entries(leaks)) {
     assert.equal(found.find((f) => f.rule === rule).line, 2);
   });
 }
+
+test("scanText flags a 40-character UDID shown as a USB serial number", () => {
+  assert.ok(rules(j("Serial Number: ", "3f".repeat(20))).includes("udid-legacy"));
+});
+
+test("scanText flags an ECID in hex or decimal", () => {
+  assert.ok(rules(j("ecid=", "ab12cd", "34ef56")).includes("ecid"));
+  assert.ok(rules(j("saved ECID ", "1234567", "890123", " blobs")).includes("ecid"));
+  assert.deepEqual(rules("ECID support lands in a later version"), []);
+});
 
 test("scanText flags other key formats", () => {
   const keys = [
@@ -168,6 +179,23 @@ test("scanRepo fails when the local terms file is not ignored", () => {
   } finally { r.done(); }
 });
 
+test("scanRepo fails when git would commit a local-only path", () => {
+  const r = tempRepo();
+  try {
+    r.write("README.md", "hi\n");
+    r.write(".privacy/local-only.txt", "# device data and third-party tools\ntools/Kit*/\n*.ipsw\n");
+    r.commit("init");
+    r.write("tools/Kit_v1/restore.sh", "echo hi\n");
+    r.write("firmware/stock.ipsw", "not really\n");
+    const local = (findings) => findings.filter((f) => f.rule === "local-only").map((f) => f.where).sort();
+    assert.deepEqual(local(scanRepo(r.dir).findings), ["firmware/stock.ipsw", "tools/Kit_v1/restore.sh"]);
+    r.write(".gitignore", "tools/Kit*/\n*.ipsw\n");
+    assert.deepEqual(scanRepo(r.dir).findings, []);
+    r.git("add", "-f", "firmware/stock.ipsw"); // forced past .gitignore
+    assert.deepEqual(local(scanRepo(r.dir).findings), ["firmware/stock.ipsw"]);
+  } finally { r.done(); }
+});
+
 test("scanRepo flags the configured identity", () => {
   const r = tempRepo();
   try {
@@ -177,6 +205,19 @@ test("scanRepo flags the configured identity", () => {
     const { findings } = scanRepo(r.dir);
     assert.ok(findings.some((f) => f.rule === "identity" && f.where === "git config user.email"));
   } finally { r.done(); }
+});
+
+test("this repository keeps device data and the jailbreak kit out of git", () => {
+  const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+  const paths = ["tools/Legacy-iOS-Kit_v26.12.32/restore.sh", "tools/Legacy-iOS-Kit_v27.1.1/saved/blob.shsh2", "x/stock.ipsw", "x/blob.shsh", "x/blob.shsh2", "tools/sdk/iPhoneOS5.1.sdk/SDKSettings.plist", "tools/sdk/Xcode_4.4.1.dmg", "x/Xcode.xip"];
+  for (const p of paths) {
+    const ignored = spawnSync("git", ["check-ignore", "-q", "--no-index", p], { cwd: root }).status === 0;
+    assert.ok(ignored, `${p} must be git-ignored`);
+  }
+  const list = readFileSync(join(root, ".privacy/local-only.txt"), "utf8");
+  for (const pattern of ["tools/Legacy-iOS-Kit*/", "*.ipsw", "*.shsh", "*.shsh2", "tools/sdk/", "*.dmg", "*.xip"]) {
+    assert.ok(list.split(/\r?\n/).includes(pattern), `.privacy/local-only.txt must list ${pattern}`);
+  }
 });
 
 test("scan of this repository passes", () => {
