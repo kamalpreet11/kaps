@@ -39,3 +39,22 @@ xcuserdata/
 *.sqlite
 *.sqlite3
 *.local.*
+
+# Local design notes from brainstorming sessions; not part of the repo
+docs/superpowers/
+
+# Third-party tools and device data, kept in the project folder but never
+# committed. .privacy/local-only.txt lists the same paths, and the privacy
+# scan fails if git would commit any of them.
+tools/Legacy-iOS-Kit*/
+*.ipsw
+*.shsh
+*.shsh2
+
+# Apple SDKs and Xcode downloads (also in .privacy/local-only.txt)
+tools/sdk/
+*.dmg
+*.xip
+
+# Build output
+build/

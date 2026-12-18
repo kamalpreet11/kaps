@@ -7,7 +7,8 @@ Kaps is public. Read this before your first commit, and again when the privacy s
 - Real names, email addresses and phone numbers, yours or anyone else's.
 - Home paths with a username (`/Users/<name>/...`). Write `/Users/you/...`.
 - Hostnames and addresses from your network: Tailscale `*.ts.net` names, IP and MAC addresses, Wi-Fi names.
-- Device identifiers: the iPod's UDID, serial number and device name, and iOS provisioning profiles, which carry UDIDs and team IDs.
+- Device identifiers: the iPod's UDID, ECID, serial number and device name, and iOS provisioning profiles, which carry UDIDs and team IDs.
+- Third-party tools and device data kept in the project folder: the Legacy iOS Kit folder in `tools/`, restore images (`*.ipsw`) and SHSH blobs (`*.shsh`, `*.shsh2`). Git ignores them.
 - API keys, tokens, passwords and private keys. Keep them in `.env`, which git ignores, and commit a `.env.example` with placeholders.
 - Real assistant data in fixtures, logs or screenshots: messages, contacts, calendar entries, voice recordings. Make up test data.
 
@@ -23,7 +24,7 @@ When an example needs a value, use one made for documentation: `jane@example.com
    ```
 
    Your address is on GitHub under Settings → Emails. Turn on "Keep my email addresses private" and "Block command line pushes that expose my email" there too.
-3. List your own personal terms in `.privacy/local-terms.txt`, one per line: your name, your email, your Wi-Fi name, your iPod's serial number and device name, your home hostnames. Matching ignores case, and lines starting with `#` are comments. Git ignores the file, so it never leaves your machine, and the scan fails if it ever becomes committable.
+3. List your own personal terms in `.privacy/local-terms.txt`, one per line: your name, your email, your Wi-Fi name, your home hostnames, and your iPod's UDID, ECID (in hex and in decimal), serial number and device name. `ideviceinfo -k UniqueDeviceID`, `-k SerialNumber` and `-k DeviceName` print three of them, and `irecovery -q` shows the ECID while the iPod is in DFU mode. Matching ignores case, and lines starting with `#` are comments. Git ignores the file, so it never leaves your machine, and the scan fails if it ever becomes committable.
 
 ## Run the scan
 
@@ -40,4 +41,5 @@ It reads every file git would commit (tracked, or untracked and not ignored), ev
 - **`identity` on a commit.** That commit's author or committer email isn't a noreply address. Set the noreply email (step 2 above) and rewrite the commit with `git commit --amend --reset-author`, or a rebase for older ones.
 - **`identity` on `git config user.email`.** Your configured email would leak on your next commit. Set the noreply address.
 - **`terms-file`.** `.privacy/local-terms.txt` is tracked or not ignored. Make sure `.gitignore` lists it, and run `git rm --cached .privacy/local-terms.txt` if it was added.
+- **`local-only`.** Git would commit a file that matches a pattern in `.privacy/local-only.txt`, such as something inside the Legacy iOS Kit folder or a restore image. Add the pattern to `.gitignore`, and run `git rm --cached <path>` if the file was added. To keep a new tool or device file in the project folder, list it in both `.gitignore` and `.privacy/local-only.txt`.
 - **A false positive.** Rewrite the line with a documentation value. If the rule itself is wrong, fix it in `tools/privacy-scan/scan.mjs` with a test in `scan.test.mjs`. `.privacy/allow.txt` exempts a commit from the identity check only, and holds the scaffold commit, which predates the scan.
