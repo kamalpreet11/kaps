@@ -1,6 +1,6 @@
 # How Kaps works
 
-A plain tour of the pieces of Kaps and how they fit, for when you want the picture before the detail. The detail, down to file names, is in the [architecture overview](../architecture/overview.md).
+A plain tour of the pieces of Kaps and how they fit, for when you want the picture before the detail. The detail, down to file names, starts at the [architecture overview](../architecture/overview.md), which links a page for each part.
 
 ```mermaid
 flowchart TB
@@ -10,7 +10,7 @@ flowchart TB
     APP --> PAGES[System, Input, app slots]
     APP --> SVC[Core services: network, weather]
     HOME -- reads --> SVC
-    SVC --> TLS[Kaps's own TLS 1.3]
+    SVC --> TLS["Kaps's own TLS 1.2 and 1.3"]
     SVC --> DATA["/var/mobile/Library/Kaps/"]
   end
   TLS -- HTTPS --> OM[Open-Meteo]
@@ -19,13 +19,13 @@ flowchart TB
 
 ## Two programs on the iPod
 
-**The tweak** (`KapsTweak`) runs inside SpringBoard, the program that draws the iOS home screen. It opens Kaps after the iPod boots and each time it's unlocked, and turns a press of the Home button into "go to Kaps", so Kaps acts as the home screen. Settings → Exit to iOS tells the tweak to stand aside until Kaps is opened again.
+**The tweak** (`KapsTweak`) runs inside SpringBoard, the program that draws the iOS home screen. It opens Kaps after the iPod boots and each time it's unlocked, and turns a press of the Home button into "go to Kaps", so Kaps acts as the home screen. Settings → Exit to iOS tells the tweak to stand aside until Kaps is opened again. The design is in [How Kaps takes over the iPod](../architecture/ipod-takeover.md).
 
 **The app** (`Kaps.app`) is everything you see. It's a normal iOS app built for the iPod's armv6 chip, so it runs only while it's in front. When the iPod locks, its timers stop and nothing runs in the background.
 
 ## Pages
 
-Home is the middle. Swipe down for System, up for Input, and left or right for the two app slots. Input and the slots are placeholders for now. System holds Wallpapers, Settings and Power.
+Home is the middle. Swipe down for System, up for Input, and left or right for the two app slots. Input and the slots are placeholders for now. System holds Wallpapers, Settings and Power, with Apps and Gallery listed as coming later. The design is in [The page shell, Home and wallpapers](../architecture/page-shell.md).
 
 ## Core services
 
@@ -36,17 +36,17 @@ There are two:
 - **network** checks that Kaps can reach each server it uses over a secure connection. It's what Settings → Network shows.
 - **weather** keeps one city's weather from Open-Meteo: current conditions, the next 48 hours and 7 days, in that city's own time zone. It refreshes every 30 minutes while Kaps is open and keeps the last forecast for when there's no Wi-Fi. Settings → Weather chooses the city and the units.
 
-More services will join them the same way, such as one for MQTT.
+More services will join them the same way, such as one for MQTT. The design is in [Core services and the iPod's config](../architecture/core-services.md).
 
 ## Wallpapers
 
-A wallpaper is a small app that fills Home behind the clock. It can read any core service. Weather (text) reads the weather service and lists its numbers; a designed weather wallpaper will read the same service. Still just shows a picture. You choose one in System → Wallpapers, and it runs only while Home is on screen.
+A wallpaper is a small app that fills Home behind the clock. It can read any core service. Weather (text) reads the weather service and lists its numbers; a designed weather wallpaper will read the same service. Still just shows a picture. You choose one in System → Wallpapers. It runs while Kaps is in front and unlocked, even when another page covers Home, and stops when the iPod locks.
 
 ## Talking to the internet
 
 iOS 4.2.1 only speaks TLS 1.0, which today's servers refuse. So Kaps carries its own TLS, Mbed TLS, with an up-to-date list of trusted certificate authorities inside the app. It allows only TLS 1.2 and 1.3 and always checks the server's certificate. When a server wants proof of who the iPod is, as your MQTT broker does, it shows the iPod's own client certificate.
 
-Network requests run one at a time in the background, so swipes and the clock never wait on them. A connection takes about 1 to 2 seconds on the iPod.
+Network requests run one at a time in the background, so swipes and the clock never wait on them. A connection takes about 1 to 2 seconds on the iPod. The design is in [Network and TLS](../architecture/network-and-tls.md).
 
 ## What's kept on the iPod
 
@@ -60,4 +60,4 @@ Installing a new build replaces `/var/kaps/` and leaves `/var/mobile/Library/Kap
 
 ## What runs on the Mac
 
-The Mac builds Kaps with an old iOS SDK and linker that still know armv6, then copies it to the iPod over SSH. The same C code that does the logic on the iPod (TLS, JSON, weather rules, the wallpaper registry) also builds for the Mac, where `make test` checks it without an iPod. [Building and installing Kaps](building-and-installing.md) sets the Mac up.
+The Mac builds Kaps with an old iOS SDK and linker that still know armv6, then copies it to the iPod over SSH. The same C code that does the logic on the iPod (TLS, JSON, weather rules, the wallpaper registry) also builds for the Mac, where `make test` checks it without an iPod. [Building and installing Kaps](building-and-installing.md) sets the Mac up, and [Build and install](../architecture/build-and-install.md) has the design.

@@ -8,7 +8,7 @@ Kaps turns an old iPod touch into a small always-on screen of its own: it replac
 - **Home** shows the time and date over the wallpaper you pick.
 - **Wallpapers.** A gallery of wallpapers, each a small app. Two ship: Still, a picture, and Weather (text), the current weather and 7 days below the clock.
 - **Weather.** Pick any city in Settings. Kaps keeps its current conditions, the next 48 hours and 7 days up to date from Open-Meteo, in that city's own time, and keeps the last forecast for when there's no Wi-Fi.
-- **Secure connections.** Kaps brings its own TLS 1.3, since iOS 4 can't talk to modern servers. Settings → Network checks it can reach Open-Meteo and your platform's servers, including the MQTT broker with the iPod's own client certificate.
+- **Secure connections.** Kaps brings its own TLS 1.2 and 1.3, since iOS 4 can't talk to modern servers. Settings → Network checks it can reach Open-Meteo and your platform's servers, including the MQTT broker with the iPod's own client certificate.
 - **Power.** The screen stays on while charging, and Kaps dims it in a dark room.
 
 Not there yet: apps in the side slots, text and voice input, and anything that uses MQTT or n8n. The places for them exist and say so on the iPod.
