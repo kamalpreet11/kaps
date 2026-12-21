@@ -61,7 +61,7 @@ static CGRect offscreen_frame(kaps_page page, CGRect bounds) {
   view.backgroundColor = [UIColor blackColor];
   view.clipsToBounds = YES;
 
-  home = [[KapsHomeView alloc] initWithFrame:view.bounds];
+  home = [[KapsHomeView alloc] initWithFrame:view.bounds services:services];
   [view addSubview:home];
 
   UISwipeGestureRecognizerDirection directions[] = {

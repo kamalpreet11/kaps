@@ -6,8 +6,9 @@ Kaps will be a personal AI assistant running on an old iPod touch 2nd generation
 
 | Path | What it is |
 | --- | --- |
-| `app/` | The UIKit app, in Objective-C with manual reference counting: the page shell, Home, the placeholder pages, the System, Settings, Network and Power screens, the power and light sensor code, the core services and the HTTPS wrapper, and the `Info.plist` template and wallpaper |
-| `lib/kaps/` | The shared C library: the redirect rule, page navigation, app slots, clock text, power rules and brightness curve; the network stack (`buf`, `url`, `http`, `tls`, `https`, `neterr`), JSON, the iPod's config file and the core-services registry. It builds for the iPod, linked into the app and the tweak, and for the Mac, where `lib/kaps/tests/` tests it |
+| `app/` | The UIKit app, in Objective-C with manual reference counting: the page shell, Home and its wallpapers, the placeholder pages, the System, Settings, Network, Weather, Wallpapers and Power screens, the power and light sensor code, the core services and the HTTPS wrapper, and the `Info.plist` template and wallpaper |
+| `lib/kaps/` | The shared C library: the redirect rule, page navigation, app slots, clock text, power rules and brightness curve; the network stack (`buf`, `url`, `http`, `tls`, `https`, `neterr`), JSON, the iPod's config file, the core-services registry, Open-Meteo requests and replies (`openmeteo`), the weather rules (`weather`, `weather_codes`), the weather wallpaper's text (`forecast_text`) and the wallpaper registry (`wallpapers`). It builds for the iPod, linked into the app and the tweak, and for the Mac, where `lib/kaps/tests/` tests it |
+| `lib/kaps/tests/fixtures/` | Recorded Open-Meteo replies for the tests, for well-known places |
 | `lib/mbedtls-config/` | Kaps's changes to Mbed TLS's configuration |
 | `config/kaps.conf.example` | The shape of the iPod's own config file, with placeholders |
 | `tweak/` | `KapsTweak.m`, the SpringBoard tweak, and `KapsTweak.plist`, the filter that loads it into SpringBoard only |
@@ -60,7 +61,12 @@ The opposite swipe, or the Home button, slides the page back out. A side page ne
 
 Each app slot holds an app id. `lib/kaps/slots.c` lists the registered apps, and `app/KapsAppPages.m` builds each app's view. The only app is `empty`, which shows "No app assigned", and an unknown id falls back to it.
 
-Home is a `UIImageView` showing `Wallpaper.png` with the clock on top. The clock follows the iPod's 12- or 24-hour setting and redraws just after each minute starts.
+Home has two layers: the chosen wallpaper at the back and the clock on top. The clock follows the iPod's 12- or 24-hour setting and redraws just after each minute starts.
+
+A wallpaper is a small app that fills Home behind the clock and may read core services. `lib/kaps/wallpapers.c` lists them with the services each one reads, and `app/KapsWallpapers.m` builds the view for each id. A wallpaper view runs only while the clock does, so it stops when the iPod locks. The choice is saved in Kaps's preferences; an unknown or missing id falls back to the first, Still. Two ship:
+
+- **Still** shows `Wallpaper.png`.
+- **Weather (text)** shows the weather service's data as plain lines below the clock, over a darkened Still image: the city and its local time, the current temperature and condition, and a line per day. It redraws on each service change and each minute. The lines come from `lib/kaps/forecast_text.c`. It stands in until the real weather design.
 
 ## Network and TLS
 
@@ -76,7 +82,7 @@ flowchart TB
   TLS --> CA[cacert.pem in Kaps.app]
 ```
 
-- `tls.c` connects with a time limit, sends SNI, allows only TLS 1.2 and 1.3, and always verifies the server's certificate against the Mozilla CA bundle shipped in the app. The parsed bundle is kept for the life of the process. A client certificate and key are presented when the caller gives them.
+- `tls.c` connects with a time limit, trying IPv4 addresses before IPv6 ones and giving each attempt at most 3 seconds while another address is left. Without that, a host with an IPv6 address took 16 seconds from the iPod, which has no IPv6 route and waits out the timeout. It sends SNI, allows only TLS 1.2 and 1.3, and always verifies the server's certificate against the Mozilla CA bundle shipped in the app. The parsed bundle is kept for the life of the process. A client certificate and key are presented when the caller gives them.
 - A failed connection reports one of the errors in `neterr.h`, each with a code and a sentence. A certificate that looks expired or not yet valid while the iPod's clock reads before December 2026 is reported as a wrong clock. A server that asks for a client certificate and gets none is reported as such, even when it resets the connection before its alert arrives: for TLS 1.2, `tls.c` watches the server's unencrypted handshake records for a CertificateRequest.
 - `http.c` writes HTTP/1.1 requests with `Connection: close` and reads replies with `Content-Length`, chunked or close-delimited bodies, up to a size limit.
 - `KapsHTTPS` runs requests one at a time on a background GCD queue and hands each result back on the main thread, so swipes and the clock never wait on the network.
@@ -92,7 +98,15 @@ What must never be in the repository lives in `/var/mobile/Library/Kaps/` on the
 
 Core services are system-level providers that wallpapers and apps read from. `lib/kaps/services.c` lists them, and `app/KapsServices.m` picks the Objective-C class for each id. `KapsCoreServices` creates one instance of each at launch and gives it a state folder, `/var/mobile/Library/Kaps/services/<id>/`. It starts every service when Kaps comes to the front unlocked and stops them when the iPod locks or Kaps leaves the front, so nothing runs while locked. A service announces new data with `KapsServiceDidChangeNotification`, posted on the main thread with the service as its object.
 
-The one service today is **network**. It checks each configured server through `KapsHTTPS`, one after another, when Settings → Network opens or Check now is tapped, and saves the outcome (never paths, secrets or replies) to `last-check.plist` in its state folder so the screen shows the last result after a relaunch. A stopped service starts no new checks; one already under way finishes.
+There are two services today. **network** It checks each configured server through `KapsHTTPS`, one after another, when Settings → Network opens or Check now is tapped, and saves the outcome (never paths, secrets or replies) to `last-check.plist` in its state folder so the screen shows the last result after a relaunch. A stopped service starts no new checks; one already under way finishes.
+
+**weather** keeps one city's forecast from Open-Meteo, for anything in Kaps to read with `[services serviceWithId:@"weather"]`. It knows nothing about its readers. Its state folder holds `settings.plist` (the city and units), `forecast.json` (the last good reply, parsed again at launch so the forecast is there offline) and `status.plist` (when it last fetched, and the last error).
+
+- **One request** to `api.open-meteo.com/v1/forecast`, about 4 KB, always metric, with `timezone=auto` and `timeformat=unixtime`. It asks for current conditions (temperature, feels-like, humidity, day or night, precipitation, weather code, cloud cover, wind speed and direction), the next 48 hours (temperature, weather code, chance of precipitation, day or night) and 7 days (weather code, highs and lows, feels-like highs and lows, sunrise, sunset, daylight and sunshine time, moonrise, moonset, moon phase, UV index, precipitation and snowfall totals, chance of precipitation, wind speed, gusts and direction). City search uses `geocoding-api.open-meteo.com/v1/search`.
+- **City time.** With `timezone=auto`, days start at the city's midnight and "today" is the city's today. The reply carries the zone name and its UTC offset; readers get the city's clock as the iPod's time plus that offset (`kaps_weather_city_time`). The offset comes with every fetch, so a daylight-saving change is picked up within 30 minutes. "Current" is the latest 15-minute reading.
+- **Units.** Metric or US is a display setting: values stay metric and `lib/kaps/weather.c` converts them, so a change needs no new download.
+- **Refresh** (`kaps_weather_next_refresh`): 30 minutes after the last success while running, at once on unlock if the data is that old, at once for a new city, 5 minutes after a failure, never while stopped or with no city. Data over 3 hours old is stale. A bad or failed reply keeps the last good forecast and records the error in plain words.
+- `lib/kaps/openmeteo.c` reads replies into plain structs. A value Open-Meteo sends as null is missing (NaN, a code of -1, or a time of 0), never zero.
 
 ## Power and brightness
 

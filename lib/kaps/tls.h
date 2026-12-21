@@ -38,4 +38,14 @@ kaps_net_error kaps_tls_alert_error(int alert, int sent_client_cert);
 /* Whether a CA bundle dated `bundle_date` is more than a year old at `now`. */
 int kaps_tls_ca_bundle_stale(time_t bundle_date, time_t now);
 
+/* Connecting tries IPv4 addresses before IPv6 ones (order kept within each),
+ * since on a network without IPv6 an IPv6 attempt only ends at its timeout. */
+struct addrinfo;
+void kaps_tls_prefer_ipv4(struct addrinfo **list);
+
+/* The time one connect attempt gets: at most 3 s while other addresses are
+ * left to try, the whole timeout for the last. */
+#define KAPS_TLS_ATTEMPT_MS 3000
+int kaps_tls_attempt_timeout(int timeout_ms, int addresses_left);
+
 #endif

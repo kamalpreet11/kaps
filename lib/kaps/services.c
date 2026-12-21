@@ -6,6 +6,7 @@
 /* Every core service Kaps runs. */
 static const kaps_service_info services[] = {
     {"network", "Network"},
+    {"weather", "Weather"},
 };
 
 #define SERVICE_COUNT (sizeof services / sizeof services[0])

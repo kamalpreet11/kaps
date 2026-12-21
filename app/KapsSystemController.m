@@ -2,6 +2,7 @@
 
 #import "KapsPowerController.h"
 #import "KapsSettingsController.h"
+#import "KapsWallpapers.h"
 
 enum { ROW_APPS, ROW_GALLERY, ROW_WALLPAPERS, ROW_SETTINGS, ROW_POWER, ROW_COUNT };
 
@@ -16,7 +17,7 @@ static NSString *row_title(NSInteger row) {
   return nil;
 }
 
-static BOOL row_works(NSInteger row) { return row == ROW_SETTINGS || row == ROW_POWER; }
+static BOOL row_works(NSInteger row) { return row == ROW_WALLPAPERS || row == ROW_SETTINGS || row == ROW_POWER; }
 
 /* The list of sections. */
 @interface KapsSystemListController : UITableViewController {
@@ -85,6 +86,7 @@ static BOOL row_works(NSInteger row) { return row == ROW_SETTINGS || row == ROW_
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
   UIViewController *next = nil;
   if (indexPath.row == ROW_SETTINGS) next = [[[KapsSettingsController alloc] initWithServices:services] autorelease];
+  if (indexPath.row == ROW_WALLPAPERS) next = [[[KapsWallpapersController alloc] init] autorelease];
   if (indexPath.row == ROW_POWER) next = [[[KapsPowerController alloc] initWithPower:power] autorelease];
   if (next != nil) [self.navigationController pushViewController:next animated:YES];
 }
