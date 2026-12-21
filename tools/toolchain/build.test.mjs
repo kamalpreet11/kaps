@@ -156,3 +156,64 @@ test("make install links the tweak and its filter into Substrate and restarts Sp
     assert.ok(r.stdout.includes(want), `install does not mention ${want}:\n${r.stdout}`);
   }
 });
+
+const FETCH = join(root, "build/kaps-fetch");
+const makefile = () => readFileSync(join(root, "Makefile"), "utf8");
+
+test("Mbed TLS and the CA bundle are pinned by version and checksum", () => {
+  const mk = makefile();
+  assert.match(mk, /^MBEDTLS_VERSION\s*:=\s*4\.1\.\d+$/m, "Mbed TLS is not pinned to the 4.1 LTS line");
+  assert.match(mk, /^MBEDTLS_SHA256\s*:=\s*[0-9a-f]{64}$/m, "Mbed TLS has no pinned SHA-256");
+  assert.match(mk, /^CA_BUNDLE_DATE\s*:=\s*\d{4}-\d{2}-\d{2}$/m, "the CA bundle has no pinned date");
+  assert.match(mk, /^CA_BUNDLE_SHA256\s*:=\s*[0-9a-f]{64}$/m, "the CA bundle has no pinned SHA-256");
+  assert.match(mk, /shasum -a 256 -c/, "downloads are not checked against their checksums");
+  const r = make("-n", "vendor", "VENDOR=/nonexistent/vendor");
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /mbedtls-4\.1\.\d+\.tar\.bz2/);
+  assert.match(r.stdout, /cacert-\d{4}-\d{2}-\d{2}\.pem/);
+});
+
+test("the app links Mbed TLS for armv6 and carries the CA bundle", toolchain, () => {
+  build();
+  const exe = readFileSync(EXE);
+  assert.ok(exe.includes("TLS1-3-CHACHA20-POLY1305-SHA256"), "the app has no TLS 1.3 cipher suites");
+  const ca = join(APP, "cacert.pem");
+  assert.ok(existsSync(ca), "build/Kaps.app/cacert.pem is missing");
+  const pems = readFileSync(ca, "utf8").match(/-----BEGIN CERTIFICATE-----/g) ?? [];
+  assert.ok(pems.length > 100, `the CA bundle holds only ${pems.length} certificates`);
+});
+
+test("build makes kaps-fetch, a signed armv6 tool for checking TLS on the iPod", toolchain, () => {
+  build();
+  assert.ok(existsSync(FETCH), "build/kaps-fetch is missing");
+  assert.equal(archs(FETCH), "armv6");
+  assert.match(loadCommands(FETCH), /LC_CODE_SIGNATURE/, "kaps-fetch is not signed");
+  assert.match(run("otool", ["-L", FETCH]).stdout, /libgcc_s\.1/, "kaps-fetch does not link libgcc_s for armv6 division");
+});
+
+test("every lib/kaps module has a host test", () => {
+  const modules = makefile().match(/^LIB_MODULES\s*:=([\s\S]*?)\n(?!\s)/m)[1].replace(/\\\n/g, " ").trim().split(/\s+/);
+  for (const m of modules) {
+    assert.ok(existsSync(join(root, "lib/kaps", `${m}.c`)), `lib/kaps/${m}.c is missing`);
+    assert.ok(existsSync(join(root, "lib/kaps/tests", `${m}_test.c`)), `lib/kaps/${m} has no host test`);
+  }
+  assert.ok(modules.includes("tls") && modules.includes("json"), "the TLS and JSON modules are not built");
+});
+
+test("make install copies kaps-fetch to the iPod", () => {
+  const r = make("-n", "install");
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /kaps-fetch/, `install does not copy kaps-fetch:\n${r.stdout}`);
+});
+
+test("make doctor reports missing Mbed TLS sources and how to fetch them", () => {
+  const r = make("doctor", "VENDOR=/nonexistent/vendor");
+  assert.notEqual(r.status, 0, "doctor passed without Mbed TLS");
+  assert.match(r.stdout + r.stderr, /make vendor/);
+});
+
+test("git ignores the fetched third-party sources", () => {
+  for (const p of ["tools/vendor/mbedtls-4.1.2/library/ssl_tls.c", "tools/vendor/cacert-2026-12-03.pem"]) {
+    assert.equal(run("git", ["check-ignore", "-q", "--no-index", p]).status, 0, `${p} must be git-ignored`);
+  }
+});

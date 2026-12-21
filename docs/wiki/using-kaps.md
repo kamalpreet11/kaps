@@ -22,7 +22,9 @@ From Home, swipe to open a page, and swipe the opposite way or press Home to com
 
 Swipe down from Home. Apps, Gallery and Wallpapers say "Coming later".
 
-**Settings** shows the Kaps version, and **Exit to iOS**. Exit to iOS shows the stock iOS home screen, and Home goes there too until you tap the Kaps icon or restart the iPod.
+**Settings** shows Network, **Exit to iOS**, and the Kaps version. Exit to iOS shows the stock iOS home screen, and Home goes there too until you tap the Kaps icon or restart the iPod.
+
+**Network** checks that Kaps can reach each server it uses over a secure connection. It runs when you open it, and again when you tap **Check now**. Each server shows its TLS version and how long the check took, or what went wrong in plain words. Open-Meteo is always on the list; the others come from the iPod's own config ([Connecting Kaps to the platform](connecting-to-the-platform.md)). A server marked "(certificate)" is checked with the iPod's client certificate.
 
 **Power** shows:
 
@@ -41,3 +43,5 @@ Kaps hands brightness back to iOS whenever it isn't in front or the iPod locks, 
 - **Home goes to the iOS home screen.** Exit to iOS is on. Tap the Kaps icon to turn it off.
 - **Kaps won't let you reach iOS.** Use Exit to iOS, or one of the other ways out in [Recovering the iPod](recovery.md).
 - **Light sensor says "Not available".** This iOS doesn't offer the sensor to Kaps. Kaps then dims between 22:00 and 07:00 instead.
+- **Network says the clock is wrong.** Certificates can only be checked against the right date. Set it in iOS Settings → General → Date & Time.
+- **Network says the server wants a client certificate.** The certificate files named in the config are missing or not set. See [Connecting Kaps to the platform](connecting-to-the-platform.md).

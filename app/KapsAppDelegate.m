@@ -1,11 +1,15 @@
 #import "KapsAppDelegate.h"
 
+#import "KapsHTTPS.h"
 #import "KapsPower.h"
+#import "KapsServices.h"
 #ifdef KAPS_DEV
 #import "KapsScreenshot.h"
 #endif
 #import "KapsShellController.h"
+#include "config.h"
 #include "redirect.h"
+#include "tls.h"
 #include "version.h"
 
 /* The SpringBoard tweak posts this when Home is pressed while Kaps is in front. */
@@ -18,7 +22,8 @@ static void on_show_home(CFNotificationCenterRef center, void *observer, CFStrin
 
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)options {
   power = [[KapsPower alloc] init];
-  shell = [[KapsShellController alloc] initWithPower:power];
+  services = [[KapsCoreServices alloc] initWithRoot:@KAPS_CONFIG_DIR];
+  shell = [[KapsShellController alloc] initWithPower:power services:services];
 
   window = [[UIWindow alloc] initWithFrame:[[UIScreen mainScreen] bounds]];
   window.backgroundColor = [UIColor blackColor];
@@ -32,6 +37,10 @@ static void on_show_home(CFNotificationCenterRef center, void *observer, CFStrin
   [KapsScreenshot listen];
 #endif
   NSLog(@"Kaps %s started", kaps_version_string());
+  if ([KapsHTTPS caBundlePath] == nil) NSLog(@"Kaps: the CA bundle is missing from the app");
+  if (kaps_tls_ca_bundle_stale(KAPS_CA_BUNDLE_TIME, time(NULL))) {
+    NSLog(@"Kaps: the CA bundle is over a year old; update CA_BUNDLE_DATE in the Makefile");
+  }
   return YES;
 }
 
@@ -46,10 +55,12 @@ static void on_show_home(CFNotificationCenterRef center, void *observer, CFStrin
                                        NULL, NULL, true);
   power.locked = NO;
   [shell setClockRunning:YES];
+  [services setInFront:YES locked:NO];
 }
 
 /* Locked, or leaving: every timer stops. */
 - (void)applicationWillResignActive:(UIApplication *)application {
+  [services setInFront:NO locked:YES];
   [shell setClockRunning:NO];
   power.locked = YES;
 }
@@ -62,6 +73,7 @@ static void on_show_home(CFNotificationCenterRef center, void *observer, CFStrin
   CFNotificationCenterRemoveEveryObserver(CFNotificationCenterGetDarwinNotifyCenter(), self);
   [window release];
   [shell release];
+  [services release];
   [power release];
   [super dealloc];
 }

@@ -15,3 +15,7 @@ tools/Legacy-iOS-Kit*/
 tools/sdk/
 *.dmg
 *.xip
+
+# Third-party sources fetched by `make vendor` (Mbed TLS, the CA bundle): they
+# carry test keys and certificates the scan would flag, and are pinned by checksum
+tools/vendor/

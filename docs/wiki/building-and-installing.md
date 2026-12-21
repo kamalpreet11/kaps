@@ -11,8 +11,11 @@ How to set up a Mac to build Kaps for the iPod and install it over SSH. The iPod
 | armv6 linker, `ld64-957.1` | cctools-port, built with `make toolchain` | `tools/sdk/toolchain/` |
 | `ldid` for fake code signing | `brew install ldid` | Homebrew |
 | `iproxy` for the USB tunnel | `brew install libimobiledevice` | Homebrew |
+| Mbed TLS 4.1 with TF-PSA-Crypto | Fetched by `make vendor`, checked against the SHA-256 in the Makefile | `tools/vendor/mbedtls-<version>/` |
+| Mozilla CA bundle, as curl publishes it | Fetched by `make vendor`, checked the same way | `tools/vendor/cacert-<date>.pem` |
+| OpenSSL 3.4 or newer, for the TLS tests | `brew install openssl` | Homebrew |
 
-Everything under `tools/sdk/` stays on your machine. Git ignores it, and the privacy scan fails if any of it becomes committable, because Apple's licence forbids sharing the SDK.
+Everything under `tools/sdk/` and `tools/vendor/` stays on your machine. Git ignores both, and the privacy scan fails if any of it becomes committable: Apple's licence forbids sharing the SDK, and the Mbed TLS sources carry test keys. Why Kaps brings its own TLS is in [ADR 0007](../adr/0007-modern-tls-with-mbed-tls.md).
 
 ## Set up the Mac
 
@@ -29,13 +32,19 @@ Everything under `tools/sdk/` stays on your machine. Git ignores it, and the pri
    make toolchain
    ```
 
-4. Install the signer and the USB tools:
+4. Install the signer, the USB tools and a current OpenSSL for the tests:
 
    ```bash
-   brew install ldid libimobiledevice
+   brew install ldid libimobiledevice openssl
    ```
 
-5. Check everything is in place:
+5. Fetch Mbed TLS and the CA bundle. `make build` and `make test` also fetch them when they're missing:
+
+   ```bash
+   make vendor
+   ```
+
+6. Check everything is in place:
 
    ```bash
    make doctor
@@ -81,9 +90,10 @@ The first connection after a jailbreak takes a minute or so while the iPod gener
 
 | Command | What it does |
 | --- | --- |
-| `make build` | Runs `make doctor`, then builds `build/Kaps.app` (armv6, minimum iOS 4.2, signed with `ldid`), the SpringBoard tweak `build/KapsTweak.dylib` with its filter `build/KapsTweak.plist`, and the `build/kaps-notify` helper. This is the default target. |
-| `make test` | Builds the shared C library and its tests for the Mac and runs them |
-| `make install` | Builds, copies everything to `/var/kaps/` on the iPod, links the app into `/Applications` and the tweak into `/Library/MobileSubstrate/DynamicLibraries`, runs `uicache`, and restarts SpringBoard |
+| `make build` | Runs `make doctor`, then builds `build/Kaps.app` (armv6, minimum iOS 4.2, signed with `ldid`, with Mbed TLS linked in and `cacert.pem` in the bundle), the SpringBoard tweak `build/KapsTweak.dylib` with its filter `build/KapsTweak.plist`, and the `build/kaps-notify` and `build/kaps-fetch` helpers. This is the default target. |
+| `make test` | Builds the shared C library, Mbed TLS and their tests for the Mac and runs them, and builds `build/host/kaps-fetch` for the TLS tests |
+| `make vendor` | Fetches the pinned Mbed TLS release and CA bundle into `tools/vendor/` and checks their checksums |
+| `make install` | Builds, copies everything to `/var/kaps/` on the iPod (the helpers to `/var/kaps/bin/`), links the app into `/Applications` and the tweak into `/Library/MobileSubstrate/DynamicLibraries`, runs `uicache`, and restarts SpringBoard |
 | `make uninstall` | Removes Kaps, its tweak and `/var/kaps/` from the iPod and restarts SpringBoard to stock |
 | `make screenshot` | Asks Kaps for a picture of the screen and copies it to `build/screenshot.png`. Kaps has to be in front, from a `DEV=1` install |
 | `make clean` | Deletes `build/` |
@@ -95,5 +105,7 @@ The first connection after a jailbreak takes a minute or so while the iPod gener
 Everything lives on the data partition because the iPod's system partition is full. `/Applications/Kaps.app`, `KapsTweak.dylib` and `KapsTweak.plist` are links into `/var/kaps/`, which SpringBoard and MobileSubstrate follow like normal files.
 
 After `make install` restarts SpringBoard, the iPod shows the lock screen; unlock it and Kaps opens. The ways out of Kaps are in [Recovering the iPod](recovery.md).
+
+Kaps reads its endpoints and client certificate from `/var/mobile/Library/Kaps/` on the iPod, which no install touches. Setting that folder up is in [Connecting Kaps to the platform](connecting-to-the-platform.md).
 
 The app logs `Kaps <version> started` when it launches, and the tweak logs `KapsTweak loaded` when SpringBoard starts. To watch the iPod's log over USB, run `idevicesyslog`.

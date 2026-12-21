@@ -35,9 +35,10 @@ static CGRect offscreen_frame(kaps_page page, CGRect bounds) {
 
 @implementation KapsShellController
 
-- (id)initWithPower:(KapsPower *)aPower {
+- (id)initWithPower:(KapsPower *)aPower services:(KapsCoreServices *)coreServices {
   if ((self = [super init])) {
     power = [aPower retain];
+    services = [coreServices retain];
     pages = [[NSMutableDictionary alloc] init];
     slots = kaps_slots_default();
     current = KAPS_PAGE_HOME;
@@ -47,6 +48,7 @@ static CGRect offscreen_frame(kaps_page page, CGRect bounds) {
 
 - (void)dealloc {
   [power release];
+  [services release];
   [home release];
   [system release];
   [pages release];
@@ -89,7 +91,7 @@ static CGRect offscreen_frame(kaps_page page, CGRect bounds) {
     case KAPS_PAGE_SLOT_LEFT: view = [KapsAppPages viewForAppId:slots.left frame:frame]; break;
     case KAPS_PAGE_SLOT_RIGHT: view = [KapsAppPages viewForAppId:slots.right frame:frame]; break;
     case KAPS_PAGE_SYSTEM:
-      system = [[KapsSystemController alloc] initWithPower:power];
+      system = [[KapsSystemController alloc] initWithPower:power services:services];
       view = [system view];
       view.frame = frame;
       break;

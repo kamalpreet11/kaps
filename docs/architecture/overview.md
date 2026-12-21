@@ -1,20 +1,25 @@
 # Architecture overview
 
-Kaps will be a personal AI assistant running on an old iPod touch 2nd generation (armv6, iOS 4.2.1, jailbroken). It is a native UIKit app plus a small SpringBoard tweak that makes the iPod open Kaps after boot, after unlock and when Home is pressed ([ADR 0004](../adr/0004-native-app-on-jailbroken-ios.md), [ADR 0006](../adr/0006-uikit-for-the-shell.md)). A toolchain on the Mac builds both and installs them over SSH ([ADR 0005](../adr/0005-armv6-toolchain.md)).
+Kaps will be a personal AI assistant running on an old iPod touch 2nd generation (armv6, iOS 4.2.1, jailbroken). It is a native UIKit app plus a small SpringBoard tweak that makes the iPod open Kaps after boot, after unlock and when Home is pressed ([ADR 0004](../adr/0004-native-app-on-jailbroken-ios.md), [ADR 0006](../adr/0006-uikit-for-the-shell.md)). A toolchain on the Mac builds both and installs them over SSH ([ADR 0005](../adr/0005-armv6-toolchain.md)). Kaps brings its own TLS 1.2 and 1.3, because iOS 4 stops at TLS 1.0 ([ADR 0007](../adr/0007-modern-tls-with-mbed-tls.md)), and its core services build on it.
 
 ## Code layout
 
 | Path | What it is |
 | --- | --- |
-| `app/` | The UIKit app, in Objective-C with manual reference counting: the page shell, Home, the placeholder pages, the System, Settings and Power screens, the power and light sensor code, and the `Info.plist` template and wallpaper |
-| `lib/kaps/` | The shared C library: the redirect rule, page navigation, app slots, clock text, power rules and brightness curve. It builds for the iPod, linked into the app and the tweak, and for the Mac, where `lib/kaps/tests/` tests it |
+| `app/` | The UIKit app, in Objective-C with manual reference counting: the page shell, Home, the placeholder pages, the System, Settings, Network and Power screens, the power and light sensor code, the core services and the HTTPS wrapper, and the `Info.plist` template and wallpaper |
+| `lib/kaps/` | The shared C library: the redirect rule, page navigation, app slots, clock text, power rules and brightness curve; the network stack (`buf`, `url`, `http`, `tls`, `https`, `neterr`), JSON, the iPod's config file and the core-services registry. It builds for the iPod, linked into the app and the tweak, and for the Mac, where `lib/kaps/tests/` tests it |
+| `lib/mbedtls-config/` | Kaps's changes to Mbed TLS's configuration |
+| `config/kaps.conf.example` | The shape of the iPod's own config file, with placeholders |
 | `tweak/` | `KapsTweak.m`, the SpringBoard tweak, and `KapsTweak.plist`, the filter that loads it into SpringBoard only |
 | `tools/kaps-notify/` | A small command-line tool that posts a Darwin notification on the iPod, used by `make screenshot` |
+| `tools/kaps-fetch/` | A command-line tool that makes one HTTPS request through Kaps's TLS stack and prints the result as JSON. Built for the iPod and for the Mac |
+| `tools/net/` | Node tests that run the Mac's `kaps-fetch` against local TLS servers |
 | `build/`, `build/dev/` | Build output. `make DEV=1` builds into `build/dev/` with developer aids such as the screenshot listener; everyday builds go to `build/` without them |
 | `Makefile` | `doctor`, `sdk`, `toolchain`, `build`, `test`, `install`, `uninstall`, `screenshot` and `clean` |
 | `tools/toolchain/` | Node tests for the build output and the Makefile |
 | `tools/privacy-scan/` | The privacy scan |
 | `tools/sdk/`, `tools/Legacy-iOS-Kit*/` | Apple's SDK, the built linker and the jailbreak tool. They stay on the owner's machine: git ignores them and the privacy scan refuses to let them be committed |
+| `tools/vendor/` | Mbed TLS and the CA bundle, fetched by `make vendor` at pinned versions and checksums. Ignored and refused like `tools/sdk/` |
 
 ## How Kaps takes over the iPod
 
@@ -57,6 +62,38 @@ Each app slot holds an app id. `lib/kaps/slots.c` lists the registered apps, and
 
 Home is a `UIImageView` showing `Wallpaper.png` with the clock on top. The clock follows the iPod's 12- or 24-hour setting and redraws just after each minute starts.
 
+## Network and TLS
+
+Every server Kaps talks to needs TLS 1.2 or newer, and the platform's MQTT host also wants a client certificate from the platform's CA. iOS 4.2.1 and the iPod's OpenSSL 0.9.8 stop at TLS 1.0, so Kaps carries its own stack, in C, the same code on the iPod and in the Mac tests:
+
+```mermaid
+flowchart TB
+  OBJC["KapsHTTPS (app/), on the dev.kaps.network queue"] --> HTTPS[https.c: one request]
+  HTTPS --> URL[url.c]
+  HTTPS --> HTTP[http.c: request text, reply parser]
+  HTTPS --> TLS[tls.c: connect, verify, client certificate]
+  TLS --> MBED[Mbed TLS 4.1 and TF-PSA-Crypto 1.1]
+  TLS --> CA[cacert.pem in Kaps.app]
+```
+
+- `tls.c` connects with a time limit, sends SNI, allows only TLS 1.2 and 1.3, and always verifies the server's certificate against the Mozilla CA bundle shipped in the app. The parsed bundle is kept for the life of the process. A client certificate and key are presented when the caller gives them.
+- A failed connection reports one of the errors in `neterr.h`, each with a code and a sentence. A certificate that looks expired or not yet valid while the iPod's clock reads before December 2026 is reported as a wrong clock. A server that asks for a client certificate and gets none is reported as such, even when it resets the connection before its alert arrives: for TLS 1.2, `tls.c` watches the server's unencrypted handshake records for a CertificateRequest.
+- `http.c` writes HTTP/1.1 requests with `Connection: close` and reads replies with `Content-Length`, chunked or close-delimited bodies, up to a size limit.
+- `KapsHTTPS` runs requests one at a time on a background GCD queue and hands each result back on the main thread, so swipes and the clock never wait on the network.
+- Mbed TLS is built with a client-only configuration, threading on, and Kaps's own `mbedtls_ms_time`, since iOS 4 has no `clock_gettime`. armv6 has no divide instruction, so the app links `libgcc_s.1` from the iPod's shared cache for `__udivsi3` and the rest.
+
+Measured on the iPod over Wi-Fi, a fresh connection and request take 1.3 to 1.9 seconds, loading the CA bundle included. Open-Meteo, the n8n hooks host and the MQTT host all negotiate TLS 1.3.
+
+## The iPod's config and secrets
+
+What must never be in the repository lives in `/var/mobile/Library/Kaps/` on the iPod, owned by `mobile` with mode 700: `kaps.conf`, and the MQTT client certificate and key under `mqtt/`. `lib/kaps/config.c` reads `kaps.conf` (`key = value` lines). Each `check.<name>.url` adds a server to Settings → Network, with optional `.cert` and `.key` paths. Open-Meteo is always checked first. Kaps shows or logs a secret only as "set, N characters".
+
+## Core services
+
+Core services are system-level providers that wallpapers and apps read from. `lib/kaps/services.c` lists them, and `app/KapsServices.m` picks the Objective-C class for each id. `KapsCoreServices` creates one instance of each at launch and gives it a state folder, `/var/mobile/Library/Kaps/services/<id>/`. It starts every service when Kaps comes to the front unlocked and stops them when the iPod locks or Kaps leaves the front, so nothing runs while locked. A service announces new data with `KapsServiceDidChangeNotification`, posted on the main thread with the service as its object.
+
+The one service today is **network**. It checks each configured server through `KapsHTTPS`, one after another, when Settings → Network opens or Check now is tapped, and saves the outcome (never paths, secrets or replies) to `last-check.plist` in its state folder so the screen shows the last result after a relaunch. A stopped service starts no new checks; one already under way finishes.
+
 ## Power and brightness
 
 `KapsPower` applies the rules in `lib/kaps/power.c` and `lib/kaps/brightness.c`:
@@ -72,19 +109,20 @@ The IOKit, backlight and screenshot calls are private, so Kaps looks them up at 
 
 ```mermaid
 flowchart LR
-  SRC["app/, lib/kaps/, tweak/, tools/kaps-notify/"] --> CC[xcrun clang, armv6, iOS 4.2]
+  SRC["app/, lib/kaps/, tweak/, tools/kaps-notify/, tools/kaps-fetch/"] --> CC[xcrun clang, armv6, iOS 4.2]
+  MB["tools/vendor/: Mbed TLS"] --> CC
   SDK[tools/sdk/iPhoneOS5.1.sdk] --> CC
   CC --> LD[cctools-port ld64]
   SDK --> LD
   LD --> SIGN[ldid -S]
-  SIGN --> OUT["build/Kaps.app, build/KapsTweak.dylib, build/kaps-notify"]
+  SIGN --> OUT["build/Kaps.app, build/KapsTweak.dylib, build/kaps-notify, build/kaps-fetch"]
   OUT -- "scp -O over the USB tunnel" --> VAR["/var/kaps/ on the iPod"]
   VAR --> LINK["links in /Applications and /Library/MobileSubstrate/DynamicLibraries, uicache, sbreload"]
 ```
 
 Everything lives on the data partition under `/var/kaps/`, because the system partition is full. `/Applications/Kaps.app` and the two files in Substrate's folder are links to it.
 
-The same `lib/kaps/` sources also build with the Mac's own compiler for `make test`, so logic that doesn't need UIKit is tested on the Mac.
+The same `lib/kaps/` sources, and Mbed TLS, also build with the Mac's own compiler for `make test`, so logic that doesn't need UIKit is tested on the Mac. `tools/net/tls.test.mjs` runs the Mac's `kaps-fetch` against local Node TLS servers with certificates made for each run: TLS 1.2 and 1.3, an untrusted CA, a wrong host name, an expired certificate, a TLS 1.1-only server, a required client certificate, chunked replies and a server that never answers.
 
 ## Privacy scan
 

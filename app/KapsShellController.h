@@ -3,12 +3,13 @@
 #include "nav.h"
 #include "slots.h"
 
-@class KapsHomeView, KapsPower, KapsSystemController;
+@class KapsCoreServices, KapsHomeView, KapsPower, KapsSystemController;
 
 /* The page shell: Home in the middle and one page on each swipe, following
  * the rules in lib/kaps/nav.c. */
 @interface KapsShellController : UIViewController {
   KapsPower *power;
+  KapsCoreServices *services;
   KapsHomeView *home;
   KapsSystemController *system;
   NSMutableDictionary *pages; /* kaps_page -> UIView, built on first use */
@@ -17,7 +18,7 @@
   BOOL moving;
 }
 
-- (id)initWithPower:(KapsPower *)power;
+- (id)initWithPower:(KapsPower *)power services:(KapsCoreServices *)services;
 
 /* Goes back to Home, as the Home button does. */
 - (void)showHome;

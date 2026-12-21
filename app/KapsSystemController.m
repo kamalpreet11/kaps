@@ -21,15 +21,17 @@ static BOOL row_works(NSInteger row) { return row == ROW_SETTINGS || row == ROW_
 /* The list of sections. */
 @interface KapsSystemListController : UITableViewController {
   KapsPower *power;
+  KapsCoreServices *services;
 }
-- (id)initWithPower:(KapsPower *)power;
+- (id)initWithPower:(KapsPower *)power services:(KapsCoreServices *)services;
 @end
 
 @implementation KapsSystemListController
 
-- (id)initWithPower:(KapsPower *)aPower {
+- (id)initWithPower:(KapsPower *)aPower services:(KapsCoreServices *)coreServices {
   if ((self = [super initWithStyle:UITableViewStyleGrouped])) {
     power = [aPower retain];
+    services = [coreServices retain];
     self.title = @"System";
   }
   return self;
@@ -37,6 +39,7 @@ static BOOL row_works(NSInteger row) { return row == ROW_SETTINGS || row == ROW_
 
 - (void)dealloc {
   [power release];
+  [services release];
   [super dealloc];
 }
 
@@ -81,7 +84,7 @@ static BOOL row_works(NSInteger row) { return row == ROW_SETTINGS || row == ROW_
 
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
   UIViewController *next = nil;
-  if (indexPath.row == ROW_SETTINGS) next = [[[KapsSettingsController alloc] init] autorelease];
+  if (indexPath.row == ROW_SETTINGS) next = [[[KapsSettingsController alloc] initWithServices:services] autorelease];
   if (indexPath.row == ROW_POWER) next = [[[KapsPowerController alloc] initWithPower:power] autorelease];
   if (next != nil) [self.navigationController pushViewController:next animated:YES];
 }
@@ -90,9 +93,10 @@ static BOOL row_works(NSInteger row) { return row == ROW_SETTINGS || row == ROW_
 
 @implementation KapsSystemController
 
-- (id)initWithPower:(KapsPower *)power {
+- (id)initWithPower:(KapsPower *)power services:(KapsCoreServices *)services {
   if ((self = [super init])) {
-    KapsSystemListController *list = [[[KapsSystemListController alloc] initWithPower:power] autorelease];
+    KapsSystemListController *list =
+        [[[KapsSystemListController alloc] initWithPower:power services:services] autorelease];
     navigation = [[UINavigationController alloc] initWithRootViewController:list];
     navigation.navigationBar.barStyle = UIBarStyleBlack;
   }
