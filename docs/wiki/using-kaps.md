@@ -1,6 +1,6 @@
 # Using Kaps
 
-How to get around Kaps on the iPod: the pages, the System page, and what Power does.
+What each screen on the iPod does: Home and the swipes, Wallpapers, Settings (Network and Weather) and Power. How the pieces fit behind the screens is in [How Kaps works](how-kaps-works.md).
 
 ## Getting to Kaps
 
@@ -8,7 +8,7 @@ The iPod opens Kaps after it boots and every time you unlock it. Pressing Home a
 
 ## The pages
 
-Home shows the wallpaper with the time and date. The clock follows the iPod's 24-Hour Time setting (Settings → General → Date & Time).
+Home shows the time and date over the wallpaper chosen in System → Wallpapers. The clock follows the iPod's 24-Hour Time setting (Settings → General → Date & Time).
 
 From Home, swipe to open a page, and swipe the opposite way or press Home to come back:
 
