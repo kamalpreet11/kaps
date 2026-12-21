@@ -1,15 +1,26 @@
 #import "KapsSettingsController.h"
 
+#import "KapsNetworkController.h"
+#import "KapsNetworkService.h"
+
 #include "redirect.h"
 #include "version.h"
 
-enum { SECTION_EXIT, SECTION_ABOUT, SECTION_COUNT };
+enum { SECTION_NETWORK, SECTION_EXIT, SECTION_ABOUT, SECTION_COUNT };
 
 @implementation KapsSettingsController
 
-- (id)init {
-  if ((self = [super initWithStyle:UITableViewStyleGrouped])) self.title = @"Settings";
+- (id)initWithServices:(KapsCoreServices *)coreServices {
+  if ((self = [super initWithStyle:UITableViewStyleGrouped])) {
+    services = [coreServices retain];
+    self.title = @"Settings";
+  }
   return self;
+}
+
+- (void)dealloc {
+  [services release];
+  [super dealloc];
 }
 
 - (void)viewDidLoad {
@@ -28,7 +39,10 @@ enum { SECTION_EXIT, SECTION_ABOUT, SECTION_COUNT };
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
   UITableViewCell *cell = [[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1
                                                   reuseIdentifier:nil] autorelease];
-  if (indexPath.section == SECTION_EXIT) {
+  if (indexPath.section == SECTION_NETWORK) {
+    cell.textLabel.text = @"Network";
+    cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+  } else if (indexPath.section == SECTION_EXIT) {
     cell.textLabel.text = @"Exit to iOS";
     cell.textLabel.textAlignment = UITextAlignmentCenter;
     cell.textLabel.textColor = [UIColor colorWithRed:0.75f green:0.1f blue:0.1f alpha:1];
@@ -48,11 +62,17 @@ enum { SECTION_EXIT, SECTION_ABOUT, SECTION_COUNT };
 }
 
 - (NSIndexPath *)tableView:(UITableView *)tableView willSelectRowAtIndexPath:(NSIndexPath *)indexPath {
-  return indexPath.section == SECTION_EXIT ? indexPath : nil;
+  return indexPath.section == SECTION_ABOUT ? nil : indexPath;
 }
 
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
   [tableView deselectRowAtIndexPath:indexPath animated:YES];
+  if (indexPath.section == SECTION_NETWORK) {
+    KapsNetworkService *network = [services serviceWithId:@"network"];
+    UIViewController *next = [[[KapsNetworkController alloc] initWithService:network] autorelease];
+    [self.navigationController pushViewController:next animated:YES];
+    return;
+  }
   /* Tell the SpringBoard tweak to stop redirecting, then leave. With no
    * redirect, SpringBoard shows its own home screen. */
   CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFSTR(KAPS_NOTIFY_EXIT_TO_IOS),

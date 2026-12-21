@@ -1,0 +1,10 @@
+# Kaps's config on the iPod: /var/mobile/Library/Kaps/kaps.conf
+# It holds what must never be in the repo. Copy this file there, fill it in,
+# and keep it readable only by mobile (chmod 600). Lines are `key = value`;
+# paths are relative to /var/mobile/Library/Kaps unless they start with /.
+
+# Endpoints that System > Settings > Network checks, after Open-Meteo.
+check.hooks.url = https://hooks.<domain>/
+check.mqtt.url = https://mqtt.<domain>/
+check.mqtt.cert = mqtt/kaps-ipod.pem
+check.mqtt.key = mqtt/kaps-ipod.key
