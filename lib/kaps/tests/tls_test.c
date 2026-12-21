@@ -1,10 +1,40 @@
 /* The rules behind TLS error reports. Real handshakes are tested in tools/net/tls.test.mjs. */
 #include <mbedtls/x509.h>
 
+#include <netdb.h>
+#include <sys/socket.h>
+
 #include "check.h"
 #include "tls.h"
 
+/* Address order: IPv4 first, because an iPod on Wi-Fi without IPv6 waits out the
+ * whole timeout on an IPv6 address before trying the next one. */
+static void address_order(void) {
+  struct addrinfo v6a = {0}, v4a = {0}, v6b = {0}, v4b = {0};
+  v6a.ai_family = AF_INET6;
+  v4a.ai_family = AF_INET;
+  v6b.ai_family = AF_INET6;
+  v4b.ai_family = AF_INET;
+  v6a.ai_next = &v4a;
+  v4a.ai_next = &v6b;
+  v6b.ai_next = &v4b;
+  struct addrinfo *list = &v6a;
+  kaps_tls_prefer_ipv4(&list);
+  expect_true("the first IPv4 address comes first", list == &v4a);
+  expect_true("then the second IPv4 address", list->ai_next == &v4b);
+  expect_true("then the IPv6 addresses, in order", list->ai_next->ai_next == &v6a && v6a.ai_next == &v6b);
+  expect_true("and the list ends", v6b.ai_next == NULL);
+  struct addrinfo *empty = NULL;
+  kaps_tls_prefer_ipv4(&empty);
+  expect_true("an empty list stays empty", empty == NULL);
+
+  expect_int("with another address left, an attempt gets 3 s", kaps_tls_attempt_timeout(20000, 1), 3000);
+  expect_int("the last address gets the whole timeout", kaps_tls_attempt_timeout(20000, 0), 20000);
+  expect_int("a short timeout is never stretched", kaps_tls_attempt_timeout(2000, 1), 2000);
+}
+
 int main(void) {
+  address_order();
   time_t now = KAPS_TLS_EARLIEST_SANE_TIME + 86400;
   time_t past = (time_t)1262304000; /* 2010-01-01: an iPod whose clock reset */
 

@@ -164,6 +164,27 @@ static mbedtls_x509_crt *ca_chain(const char *path) {
 
 /* --- Connecting -------------------------------------------------------- */
 
+void kaps_tls_prefer_ipv4(struct addrinfo **list) {
+  struct addrinfo *v4 = NULL, **v4_tail = &v4, *other = NULL, **other_tail = &other;
+  for (struct addrinfo *a = *list, *next; a; a = next) {
+    next = a->ai_next;
+    a->ai_next = NULL;
+    if (a->ai_family == AF_INET) {
+      *v4_tail = a;
+      v4_tail = &a->ai_next;
+    } else {
+      *other_tail = a;
+      other_tail = &a->ai_next;
+    }
+  }
+  *v4_tail = other;
+  *list = v4;
+}
+
+int kaps_tls_attempt_timeout(int timeout_ms, int addresses_left) {
+  return addresses_left > 0 && timeout_ms > KAPS_TLS_ATTEMPT_MS ? KAPS_TLS_ATTEMPT_MS : timeout_ms;
+}
+
 static kaps_net_error tcp_connect(const char *host, unsigned short port, int timeout_ms, int *out_fd) {
   char service[8];
   snprintf(service, sizeof service, "%u", port);
@@ -173,6 +194,8 @@ static kaps_net_error tcp_connect(const char *host, unsigned short port, int tim
   hints.ai_socktype = SOCK_STREAM;
   hints.ai_protocol = IPPROTO_TCP;
   if (getaddrinfo(host, service, &hints, &list) != 0 || list == NULL) return KAPS_NET_DNS;
+  /* freeaddrinfo walks ai_next, so the reordered list is freed from its new head. */
+  kaps_tls_prefer_ipv4(&list);
 
   kaps_net_error error = KAPS_NET_CONNECT;
   for (struct addrinfo *a = list; a; a = a->ai_next) {
@@ -190,7 +213,8 @@ static kaps_net_error tcp_connect(const char *host, unsigned short port, int tim
       fd_set w;
       FD_ZERO(&w);
       FD_SET(fd, &w);
-      struct timeval tv = {timeout_ms / 1000, (timeout_ms % 1000) * 1000};
+      int wait_ms = kaps_tls_attempt_timeout(timeout_ms, a->ai_next != NULL);
+      struct timeval tv = {wait_ms / 1000, (wait_ms % 1000) * 1000};
       ret = select(fd + 1, NULL, &w, NULL, &tv);
       if (ret == 0) {
         error = KAPS_NET_TIMEOUT;

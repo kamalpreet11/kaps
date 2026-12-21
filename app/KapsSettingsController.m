@@ -2,11 +2,14 @@
 
 #import "KapsNetworkController.h"
 #import "KapsNetworkService.h"
+#import "KapsWeatherController.h"
+#import "KapsWeatherService.h"
 
 #include "redirect.h"
 #include "version.h"
 
-enum { SECTION_NETWORK, SECTION_EXIT, SECTION_ABOUT, SECTION_COUNT };
+enum { SECTION_SERVICES, SECTION_EXIT, SECTION_ABOUT, SECTION_COUNT };
+enum { ROW_NETWORK, ROW_WEATHER, SERVICE_ROWS };
 
 @implementation KapsSettingsController
 
@@ -28,19 +31,30 @@ enum { SECTION_NETWORK, SECTION_EXIT, SECTION_ABOUT, SECTION_COUNT };
   self.tableView.scrollEnabled = NO;
 }
 
+/* The Weather row shows the chosen city. */
+- (void)viewWillAppear:(BOOL)animated {
+  [super viewWillAppear:animated];
+  [self.tableView reloadData];
+}
+
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
   return SECTION_COUNT;
 }
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
-  return 1;
+  return section == SECTION_SERVICES ? SERVICE_ROWS : 1;
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
   UITableViewCell *cell = [[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1
                                                   reuseIdentifier:nil] autorelease];
-  if (indexPath.section == SECTION_NETWORK) {
+  if (indexPath.section == SECTION_SERVICES && indexPath.row == ROW_NETWORK) {
     cell.textLabel.text = @"Network";
+    cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+  } else if (indexPath.section == SECTION_SERVICES) {
+    KapsWeatherService *weather = [services serviceWithId:@"weather"];
+    cell.textLabel.text = @"Weather";
+    cell.detailTextLabel.text = weather.city ? weather.city : @"Not set";
     cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
   } else if (indexPath.section == SECTION_EXIT) {
     cell.textLabel.text = @"Exit to iOS";
@@ -67,9 +81,13 @@ enum { SECTION_NETWORK, SECTION_EXIT, SECTION_ABOUT, SECTION_COUNT };
 
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
   [tableView deselectRowAtIndexPath:indexPath animated:YES];
-  if (indexPath.section == SECTION_NETWORK) {
-    KapsNetworkService *network = [services serviceWithId:@"network"];
-    UIViewController *next = [[[KapsNetworkController alloc] initWithService:network] autorelease];
+  if (indexPath.section == SECTION_SERVICES) {
+    UIViewController *next;
+    if (indexPath.row == ROW_NETWORK) {
+      next = [[[KapsNetworkController alloc] initWithService:[services serviceWithId:@"network"]] autorelease];
+    } else {
+      next = [[[KapsWeatherController alloc] initWithService:[services serviceWithId:@"weather"]] autorelease];
+    }
     [self.navigationController pushViewController:next animated:YES];
     return;
   }

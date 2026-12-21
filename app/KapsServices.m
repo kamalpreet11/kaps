@@ -1,6 +1,7 @@
 #import "KapsServices.h"
 
 #import "KapsNetworkService.h"
+#import "KapsWeatherService.h"
 
 #include "services.h"
 
@@ -9,6 +10,7 @@ NSString *const KapsServiceDidChangeNotification = @"KapsServiceDidChange";
 /* The class behind each registered service id. */
 static Class service_class(const char *service_id) {
   if (strcmp(service_id, "network") == 0) return [KapsNetworkService class];
+  if (strcmp(service_id, "weather") == 0) return [KapsWeatherService class];
   return Nil;
 }
 

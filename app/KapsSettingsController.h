@@ -2,7 +2,7 @@
 
 @class KapsCoreServices;
 
-/* System > Settings: Network, Exit to iOS, and the Kaps version. */
+/* System > Settings: the core services (Network, Weather), Exit to iOS, and the Kaps version. */
 @interface KapsSettingsController : UITableViewController {
   KapsCoreServices *services;
 }

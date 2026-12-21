@@ -1,4 +1,4 @@
-/* Core services: system-level providers (network checks now, weather and MQTT
+/* Core services: system-level providers (network checks and weather now, MQTT
  * later) that wallpapers and apps read from. Register one in the table in
  * services.c; its Objective-C class lives in app/. */
 #ifndef KAPS_SERVICES_H

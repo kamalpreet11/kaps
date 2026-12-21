@@ -74,7 +74,8 @@ IOS_LDFLAGS := -arch armv6 -iphoneos_version_min $(MIN_IOS) -syslibroot $(SDK)
 HOST_CFLAGS := -Wall -Werror -Ilib/kaps $(DEFINES) $(MBED_FLAGS)
 
 LIB_MODULES := version redirect nav slots clock power brightness \
-               buf json url neterr http tls https config services
+               buf json url neterr http tls https config services \
+               weather_codes weather openmeteo forecast_text wallpapers
 LIB_SRC     := $(patsubst %,lib/kaps/%.c,$(LIB_MODULES))
 HOST_TESTS  := $(patsubst %,$(BUILD)/host/%_test,$(LIB_MODULES))
 
@@ -93,7 +94,8 @@ APP_SRC   := app/main.m app/KapsAppDelegate.m app/KapsShellController.m app/Kaps
              app/KapsPlaceholderView.m app/KapsAppPages.m app/KapsSystemController.m \
              app/KapsSettingsController.m app/KapsPowerController.m app/KapsPower.m \
              app/KapsLightSensor.m app/KapsScreenshot.m app/KapsServices.m app/KapsHTTPS.m \
-             app/KapsNetworkService.m app/KapsNetworkController.m $(LIB_SRC)
+             app/KapsNetworkService.m app/KapsNetworkController.m app/KapsWeatherService.m \
+             app/KapsWeatherController.m app/KapsWallpapers.m $(LIB_SRC)
 FETCH_SRC := tools/kaps-fetch/kaps-fetch.c $(LIB_SRC)
 TWEAK_SRC := tweak/KapsTweak.m lib/kaps/redirect.c
 APP_OBJ   := $(patsubst %,$(OBJ)/ios/%.o,$(APP_SRC))

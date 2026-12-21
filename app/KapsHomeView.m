@@ -17,26 +17,23 @@ static UILabel *clock_label(CGRect frame, UIFont *font) {
   return label;
 }
 
-/* Whether the iPod's region and 24-Hour Time setting ask for a 24-hour clock. */
-static BOOL uses_24_hour_clock(void) {
+BOOL KapsUses24HourClock(void) {
   NSString *format = [NSDateFormatter dateFormatFromTemplate:@"j" options:0 locale:[NSLocale currentLocale]];
   return [format rangeOfString:@"a"].location == NSNotFound;
 }
 
 @interface KapsHomeView ()
 - (void)tick;
+- (void)showWallpaper;
 @end
 
 @implementation KapsHomeView
 
-- (id)initWithFrame:(CGRect)frame {
+- (id)initWithFrame:(CGRect)frame services:(KapsCoreServices *)coreServices {
   if ((self = [super initWithFrame:frame])) {
+    services = [coreServices retain];
     self.backgroundColor = [UIColor blackColor];
-    wallpaper = [[UIImageView alloc] initWithFrame:self.bounds];
-    wallpaper.image = [UIImage imageNamed:@"Wallpaper.png"];
-    wallpaper.contentMode = UIViewContentModeScaleAspectFill;
-    wallpaper.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    [self addSubview:wallpaper];
+    [self showWallpaper];
 
     CGFloat width = self.bounds.size.width;
     timeLabel = [clock_label(CGRectMake(10, 120, width - 20, 80), [UIFont boldSystemFontOfSize:64]) retain];
@@ -47,6 +44,7 @@ static BOOL uses_24_hour_clock(void) {
     NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
     [center addObserver:self selector:@selector(tick) name:UIApplicationSignificantTimeChangeNotification object:nil];
     [center addObserver:self selector:@selector(tick) name:NSCurrentLocaleDidChangeNotification object:nil];
+    [center addObserver:self selector:@selector(showWallpaper) name:KapsWallpaperDidChangeNotification object:nil];
   }
   return self;
 }
@@ -55,13 +53,29 @@ static BOOL uses_24_hour_clock(void) {
   [[NSNotificationCenter defaultCenter] removeObserver:self];
   [tickTimer invalidate];
   [wallpaper release];
+  [services release];
   [timeLabel release];
   [dateLabel release];
   [super dealloc];
 }
 
+/* Puts the chosen wallpaper at the back, in place of the old one. */
+- (void)showWallpaper {
+  UIView<KapsWallpaperView> *next = [KapsWallpapers viewForId:[KapsWallpapers currentId]
+                                                        frame:self.bounds
+                                                     services:services];
+  next.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+  [self insertSubview:next atIndex:0];
+  [wallpaper setRunning:NO];
+  [wallpaper removeFromSuperview];
+  [wallpaper release];
+  wallpaper = [next retain];
+  [wallpaper setRunning:running];
+}
+
 - (void)setClockRunning:(BOOL)value {
   running = value;
+  [wallpaper setRunning:running];
   [tickTimer invalidate];
   tickTimer = nil;
   if (running) [self tick];
@@ -73,7 +87,7 @@ static BOOL uses_24_hour_clock(void) {
   struct tm local;
   localtime_r(&now, &local);
   char text[64];
-  kaps_clock_time_text(&local, uses_24_hour_clock(), text, sizeof text);
+  kaps_clock_time_text(&local, KapsUses24HourClock(), text, sizeof text);
   timeLabel.text = [NSString stringWithUTF8String:text];
   kaps_clock_date_text(&local, text, sizeof text);
   dateLabel.text = [NSString stringWithUTF8String:text];
