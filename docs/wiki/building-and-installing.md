@@ -1,3 +1,9 @@
+---
+# The code this page explains. When it changes, gourd verify asks for this page too.
+covers:
+  - Makefile
+---
+
 # Building and installing Kaps
 
 How to set up a Mac to build Kaps for the iPod and install it over SSH. The iPod has to be jailbroken with OpenSSH first; [Recovering the iPod](recovery.md) covers getting it back to stock if something goes wrong. Why the toolchain looks like this is in [ADR 0005](../adr/0005-armv6-toolchain.md).
@@ -52,7 +58,7 @@ Everything under `tools/sdk/` and `tools/vendor/` stays on your machine. Git ign
 
    Each line reads `ok` or `missing`, and a missing piece comes with how to get it.
 
-To keep the SDK or linker somewhere else, set `SDK` or `TOOLCHAIN` in a `toolchain.local.mk` file at the repo root. Git ignores that file.
+To keep the SDK or linker somewhere else, set `SDK` or `TOOLCHAIN` in a `toolchain.local.mk` file at the repo root, or on the command line. Git ignores that file. `IPOD` names the SSH host to install to, `kaps-ipod` by default.
 
 ## Connect to the iPod
 
@@ -108,4 +114,6 @@ After `make install` restarts SpringBoard, the iPod shows the lock screen; unloc
 
 Kaps reads its endpoints and client certificate from `/var/mobile/Library/Kaps/` on the iPod, which no install touches. Setting that folder up is in [Connecting Kaps to the platform](connecting-to-the-platform.md).
 
-The app logs `Kaps <version> started` when it launches, and the tweak logs `KapsTweak loaded` when SpringBoard starts. To watch the iPod's log over USB, run `idevicesyslog`.
+The app logs `Kaps <version> started` when it launches, and the tweak logs `KapsTweak loaded` when SpringBoard starts. If the app logs that the CA bundle is missing, run `make install` again; if it logs that the bundle is over a year old, move `CA_BUNDLE_DATE`, `CA_BUNDLE_TIME` and `CA_BUNDLE_SHA256` in the `Makefile` to a newer bundle from curl and rebuild. To watch the iPod's log over USB, run `idevicesyslog`.
+
+The design behind the build is in [Build and install](../architecture/build-and-install.md).

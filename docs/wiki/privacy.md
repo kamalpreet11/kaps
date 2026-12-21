@@ -1,3 +1,11 @@
+---
+# The code this page explains. When it changes, gourd verify asks for this page too.
+covers:
+  - tools/privacy-scan/**
+  - .privacy/allow.txt
+  - .privacy/local-only.txt
+---
+
 # Keeping personal data out of the repo
 
 Kaps is public. Read this before your first commit, and again when the privacy scan fails. The reasons behind the scan are in [ADR 0003](../adr/0003-privacy-scan.md).
@@ -8,7 +16,7 @@ Kaps is public. Read this before your first commit, and again when the privacy s
 - Home paths with a username (`/Users/<name>/...`). Write `/Users/you/...`.
 - Hostnames and addresses from your network: Tailscale `*.ts.net` names, IP and MAC addresses, Wi-Fi names.
 - Device identifiers: the iPod's UDID, ECID, serial number and device name, and iOS provisioning profiles, which carry UDIDs and team IDs.
-- Third-party tools and device data kept in the project folder: the Legacy iOS Kit folder in `tools/`, restore images (`*.ipsw`) and SHSH blobs (`*.shsh`, `*.shsh2`). Git ignores them.
+- Third-party tools and device data kept in the project folder: the Legacy iOS Kit folder in `tools/`, restore images (`*.ipsw`), SHSH blobs (`*.shsh`, `*.shsh2`), Apple SDKs and Xcode downloads (`tools/sdk/`, `*.dmg`, `*.xip`), and the sources `make vendor` fetches (`tools/vendor/`). Git ignores them, and `.privacy/local-only.txt` lists them.
 - API keys, tokens, passwords and private keys. Keep them in `.env`, which git ignores, and commit a `.env.example` with placeholders.
 - Real assistant data in fixtures, logs or screenshots: messages, contacts, calendar entries, voice recordings. Make up test data.
 
@@ -32,7 +40,30 @@ When an example needs a value, use one made for documentation: `jane@example.com
 node tools/privacy-scan/scan.mjs
 ```
 
-It reads every file git would commit (tracked, or untracked and not ignored), every file in history reachable from `HEAD`, every commit message, and the author, committer and configured emails. `.gourd/bin/gourd verify` runs it as part of the test command, and so does the pre-push hook.
+It reads every file git would commit (tracked, or untracked and not ignored), every file in history reachable from `HEAD`, every commit message, and the author, committer and configured emails. `.gourd/bin/gourd verify` runs it as part of the test command, and so does the pre-push hook. It skips binary files and files over 2 MB. How the scan is built is in [The privacy scan](../architecture/privacy-scan.md).
+
+## What the scan looks for
+
+Each finding names its rule. The values in the right-hand column pass, so documentation can use them.
+
+| Rule | Catches | Lets through |
+| --- | --- | --- |
+| `private-key` | A `-----BEGIN ... PRIVATE KEY-----` line | Nothing |
+| `api-key` | Anthropic, OpenAI, AWS, GitHub, Slack, Google and Telegram key formats, and `api_key`, `secret`, `token` or `password` set to a quoted value of 8 or more characters | Quoted values containing a placeholder word such as `your`, `example`, `changeme`, `placeholder`, `dummy`, `redacted`, `xxxx`, `<`, `${` or `***` |
+| `email` | Any email address | `noreply@` and `git@` addresses, GitHub noreply addresses, `example.com`, `.org` and `.net`, and the `.example`, `.test`, `.invalid` and `.localhost` domains |
+| `home-path` | `/Users/<name>`, `/home/<name>` or `C:\Users\<name>` | The names `you`, `user`, `username`, `me`, `example`, `runner`, `runneradmin` and `shared` |
+| `tailnet` | A `*.ts.net` host name | Names starting with `example.` |
+| `ipv4` | An IPv4 address | `127.0.0.1`, `0.0.0.0`, addresses starting with 255, and the `192.0.2.0/24`, `198.51.100.0/24` and `203.0.113.0/24` documentation ranges |
+| `mac` | A MAC address | All zeros, `02:00:00:00:00:00` and all `ff` |
+| `udid`, `udid-legacy` | An iPod UDID, new style, or 40 hex characters on a line that mentions a UDID or serial | Nothing |
+| `ecid` | A 10 to 20 digit hex or decimal number on a line that mentions an ECID | Nothing |
+| `serial` | `serial` or `serial number` set to a 10 to 12 character code of letters and digits | Codes with only letters or only digits |
+| `phone` | An international number starting with `+` | US fictional numbers, `+1` area code then `55501xx` |
+| `local-term` | Any word from your `.privacy/local-terms.txt`, ignoring case | Terms under 3 characters are ignored |
+| `identity` | An author, committer or configured email that isn't a noreply or documentation address | Commits listed in `.privacy/allow.txt` |
+| `terms-file` | `.privacy/local-terms.txt` tracked or not ignored | Nothing |
+| `local-only` | A file git would commit that matches `.privacy/local-only.txt` | Nothing |
+
 
 ## When it goes wrong
 

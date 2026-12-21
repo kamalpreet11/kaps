@@ -1,3 +1,12 @@
+---
+# The code this page explains. When it changes, gourd verify asks for this page too.
+covers:
+  - config/kaps.conf.example
+  - lib/kaps/config.*
+  - lib/kaps/neterr.c
+  - tools/kaps-fetch/**
+---
+
 # Connecting Kaps to the platform
 
 How to give the iPod what it needs to reach the platform's servers: its config file and its MQTT client certificate. Both live only on the iPod, never in this repository.
@@ -13,7 +22,7 @@ Everything sits in `/var/mobile/Library/Kaps/`, owned by `mobile` and readable o
 | `mqtt/kaps-ipod.key` | Its private key |
 | `services/<id>/` | Each core service's saved state. Kaps creates these itself |
 
-`kaps.conf` is `key = value` lines, and `#` starts a comment. Each `check.<name>.url` adds a server to Settings → Network. `check.<name>.cert` and `check.<name>.key` give it a client certificate, with paths relative to `/var/mobile/Library/Kaps/` unless they start with `/`.
+`kaps.conf` is `key = value` lines, and `#` starts a comment. Each `check.<name>.url` adds a server to Settings → Network, with a name under 32 characters. `check.<name>.cert` and `check.<name>.key` give it a client certificate, with paths relative to `/var/mobile/Library/Kaps/` unless they start with `/`. If a key appears twice, the later line wins. Open-Meteo is built in and always checked first, so it isn't in the file, and Settings → Network shows at most 8 servers in all. Kaps reads the file again each time it checks, so no restart is needed after a change.
 
 ## Issue the certificate and copy it over
 
@@ -57,11 +66,30 @@ ssh kaps-ipod '/var/kaps/bin/kaps-fetch https://api.open-meteo.com/v1/forecast?l
 ssh kaps-ipod 'cd /var/mobile/Library/Kaps && /var/kaps/bin/kaps-fetch --cert mqtt/kaps-ipod.pem --key mqtt/kaps-ipod.key https://mqtt.<domain>/'
 ```
 
-`"error":"ok"` means the connection worked; any HTTP status counts. Otherwise `error` names what failed (`client-cert-required`, `cert-untrusted`, `clock`, `timeout` and so on) and `message` says it in words. On the Mac, `build/host/kaps-fetch --ca tools/vendor/cacert-<date>.pem <url>` does the same.
+`"error":"ok"` means the connection worked; any HTTP status counts. Otherwise `error` names what failed and `message` says it in words (the table below lists them all). The rest of the line gives `status`, the TLS version in `tls`, the `cipher`, the time in `ms`, `contentType` and the reply `body`. `kaps-fetch` exits with 0 when the request worked, 1 when it failed, and 2 when the command line is wrong.
+
+It also takes `--timeout MS`, `--method POST`, `--body TEXT` and up to 16 `--header 'Name: value'` options, so it can try a webhook by hand. On the Mac, `build/host/kaps-fetch --ca tools/vendor/cacert-<date>.pem <url>` does the same; without `--ca` it looks for the bundle at the iPod's path and fails with `ca-file`.
 
 ## When it goes wrong
 
-- **`client-cert-files`.** The paths in `kaps.conf` don't point at readable files, or only one of the two is set.
-- **`client-cert-required`.** The server asked for a certificate and the check didn't send one. Add `cert` and `key` lines for it.
-- **`clock`.** The iPod's date is before December 2026, so no certificate can be checked. Set the date in iOS Settings.
-- **`ca-file`.** The app was installed without `cacert.pem`. Run `make install` again.
+Settings → Network shows the message in plain words, and `kaps-fetch` shows the code and the message.
+
+| Code | What it means | What to do |
+| --- | --- | --- |
+| `bad-url` | The address isn't a valid `https://` URL | Fix the `check.<name>.url` line |
+| `dns` | The server's name couldn't be looked up | Check the iPod is on Wi-Fi and the host name is right |
+| `connect` | Nothing answered at that address | Check the server is up and the port is right |
+| `timeout` | The server took too long | Try again; check the iPod's Wi-Fi signal |
+| `tls-version` | The server offers nothing newer than TLS 1.1 | The server needs TLS 1.2 or 1.3 |
+| `handshake` | The secure connection couldn't be set up | Check the server's TLS setup with `kaps-fetch` on the Mac |
+| `cert-untrusted` | The server's certificate isn't from a CA in Kaps's bundle | Use a certificate from a public CA |
+| `cert-hostname` | The certificate is for a different name | Check the host name in the URL |
+| `cert-expired` | The certificate has expired or isn't valid yet | Renew it on the server |
+| `clock` | A certificate's dates failed and the iPod's date is before December 2026 | Set the date in iOS Settings → General → Date & Time |
+| `client-cert-required` | The server asked for a certificate and the check didn't send one | Add `cert` and `key` lines for it |
+| `client-cert-files` | The paths in `kaps.conf` don't point at readable files, or only one of the two is set | Check the paths and the permissions on `mqtt/` |
+| `ca-file` | The CA bundle is missing: the app was installed without `cacert.pem`, or `kaps-fetch`'s `--ca` path is wrong or missing | Run `make install` again, or fix `--ca` |
+| `io` | The connection broke part-way | Try again |
+| `bad-reply` | The server's reply couldn't be read as HTTP | Check what the server sends with `kaps-fetch` |
+| `too-large` | The reply was over the size limit (1 MB by default) | The endpoint is returning more than Kaps expects |
+| `no-memory` | The iPod ran out of memory | Restart Kaps |

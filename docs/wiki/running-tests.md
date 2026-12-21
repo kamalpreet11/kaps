@@ -1,6 +1,15 @@
+---
+# The code this page explains. When it changes, gourd verify asks for this page too.
+covers:
+  - lib/kaps/tests/check.h
+  - lib/kaps/tests/fixture.h
+  - tools/net/**
+  - tools/toolchain/**
+---
+
 # Running tests
 
-`.gourd/bin/gourd verify` runs the build and test commands in `.gourd/manifest.yaml` (`commands.build`, `commands.test`), then the plan, tests and docs checks. The pre-push hook runs it with `--fast`. There is no CI, so run the full `gourd verify` before you merge.
+`.gourd/bin/gourd verify` runs the test command in `.gourd/manifest.yaml` (`commands.test`; the project sets no separate build command), then four checks of its own: `plan`, `tests`, `docs` and `wiring`. The pre-push hook runs the same full `verify`. There is no CI, so `gourd verify --land`, which also wants the branch's plan closed, is the last check before you merge. [Working on Kaps](working-on-kaps.md) explains the four checks.
 
 The test command runs the tool tests, the privacy scan, then the C library tests:
 
@@ -10,16 +19,19 @@ node --test "tools/**/*.test.mjs" && node tools/privacy-scan/scan.mjs && make -s
 
 | Tests | Where | What they cover |
 | --- | --- | --- |
-| C library | `lib/kaps/tests/` | All the logic shared with the iPod: navigation, clock, power, URLs, HTTP, TLS rules, JSON, config, services, Open-Meteo replies, weather rules, wallpapers |
+| C library | `lib/kaps/tests/` | All the logic shared with the iPod, one test program per module: version, redirect rule, navigation, slots, clock, power, brightness, buffers, URLs, HTTP, network errors, JSON, TLS rules, HTTPS, config, services, Open-Meteo replies, weather rules, weather codes, the Weather (text) lines and wallpapers |
 | TLS | `tools/net/tls.test.mjs` | The real TLS stack, through the Mac's `kaps-fetch`, against local test servers |
-| Build | `tools/toolchain/build.test.mjs` | The armv6 build and the `Makefile` |
+| Build | `tools/toolchain/build.test.mjs` | The armv6 build, the `Makefile` and what git ignores |
 | Privacy | `tools/privacy-scan/` | That nothing personal would be committed |
 
-The tool tests include `tools/toolchain/build.test.mjs`, which runs `make build` and checks the result: an armv6 executable with minimum iOS 4.2, a code signature, a valid `Info.plist` and an armv6 dylib. Those checks need the SDK and linker in `tools/sdk/` and are skipped, with a reason, on a machine that has neither. [Building and installing Kaps](building-and-installing.md) sets them up.
+`make test` compiles the shared C library in `lib/kaps/` and its tests in `lib/kaps/tests/` for the Mac and runs them. Each module `lib/kaps/<module>.c` has its tests in `lib/kaps/tests/<module>_test.c`, built as a program of its own with the small harness in `check.h`. Each test prints `ok` or `FAIL` with its name. Tests that read a server's reply load recorded replies from `lib/kaps/tests/fixtures/` with `fixture.h`, so they never touch the network: an Open-Meteo forecast for Tokyo and a city search for Springfield. Record new ones for well-known places, never your own.
 
-`make test` compiles the shared C library in `lib/kaps/` and its tests in `lib/kaps/tests/` for the Mac and runs them. Each module `lib/kaps/<module>.c` has its tests in `lib/kaps/tests/<module>_test.c`, built as a program of its own with the small harness in `check.h`. Each test prints `ok` or `FAIL` with its name. Tests that read a server's reply use recorded replies in `lib/kaps/tests/fixtures/`, such as an Open-Meteo forecast for Tokyo, so they never touch the network. Record new ones for well-known places, never your own.
+`tools/toolchain/build.test.mjs` has two kinds of test:
 
-`tools/net/tls.test.mjs` makes its certificates with `openssl` for each run and starts TLS servers on `127.0.0.1`: TLS 1.2 and 1.3, an untrusted CA, a wrong host name, an expired certificate, a TLS 1.1-only server, a required client certificate, chunked replies and a server that never answers. It needs OpenSSL 3.4 or newer (`brew install openssl`).
+- **Always run:** `make doctor` reports a missing SDK and missing Mbed TLS, git ignores `build/`, `*.ipsw`, `toolchain.local.mk`, the SDK folder and the fetched sources, `make install` and `make screenshot` do the right things in a dry run, Mbed TLS and the CA bundle are pinned by version and checksum, and every `lib/kaps` module has a test.
+- **Need the toolchain:** `make build` and its result: an armv6 executable with minimum iOS 4.2, a code signature, a valid `Info.plist`, the wallpaper and CA bundle in the app, Mbed TLS linked, the tweak and its SpringBoard filter, signed armv6 `kaps-notify` and `kaps-fetch`, and the screenshot listener in `DEV=1` builds only. These are skipped, with a reason, when either the SDK or the linker in `tools/sdk/` is missing. [Building and installing Kaps](building-and-installing.md) sets them up.
+
+`tools/net/tls.test.mjs` builds `build/host/kaps-fetch`, makes its certificates with `openssl` for each run, and starts TLS servers on `127.0.0.1`: TLS 1.2 and 1.3, an untrusted CA, a wrong host name, an expired certificate, a TLS 1.1-only server, a required client certificate (sent, missing, and unreadable files), a GET with `Content-Length`, a POST with a chunked reply, and a server that never answers. It needs OpenSSL 3.4 or newer (`brew install openssl`).
 
 To run one C test on its own, build it and run it from the repo root:
 
