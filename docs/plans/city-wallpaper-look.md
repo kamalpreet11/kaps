@@ -85,8 +85,12 @@ Every criterion, UI or not, has at least one test, written before the code.
 ## Wiki
 
 - create `docs/architecture/city-wallpaper.md`: how the city wallpaper is made, from the owner's picture to plates, layers, the preview and the iPod's view.
-- update `docs/architecture/overview.md`: `tools/wallpaper/`, `app/wallpapers/` and `assets/` in the code layout; wallpapers' own settings and the third wallpaper.
+- update `docs/architecture/overview.md`: `tools/wallpaper/`, `app/wallpapers/` and `assets/` in the code layout, and `reload` among the Makefile's targets.
+- update `docs/architecture/page-shell.md`: wallpapers' own settings, a wallpaper that draws the clock itself, and the third wallpaper, City.
+- update `docs/architecture/build-and-install.md`: `make reload`, the wallpapers' pictures in the app, and the frameworks the City wallpaper links.
+- update `docs/architecture/ipod-takeover.md`: the `dev.kaps.open` hook in `DEV=1` tweaks, which `make reload` uses.
 - update `docs/wiki/building-on-kaps.md`: a wallpaper's settings, and how to rebuild the city wallpaper's pictures and run the preview.
+- update `docs/wiki/building-and-installing.md`: `make reload`.
 
 ## Out of scope
 
