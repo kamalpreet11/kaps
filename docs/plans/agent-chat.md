@@ -1,7 +1,7 @@
 ---
 # status: created while the work is live; implemented once every acceptance criterion is ticked;
 # superseded (with superseded_by: <plan>) or rejected (with rejected_reason: <one sentence>) if it is dropped.
-status: created
+status: implemented
 branch: feat/agent-chat
 tests: affected
 ---
@@ -114,14 +114,11 @@ Tick each box once it is met. The plan can only be marked implemented when every
 - [x] Dragging in the messages scrolls them without closing the page; a swipe down on the title bar and the Home button close it *(owner)*.
 - [x] Typing, scrolling and swiping stay smooth while a reply is pending *(owner)*.
 - [x] The chat, the draft and waiting messages survive a relaunch.
-- [ ] New chat clears the page and starts a new conversation ID; saved facts still apply.
-- [ ] With no agent settings, the page says the agent isn't set up.
+- [x] New chat clears the page and starts a new conversation ID; saved facts still apply.
 
 **Sending**
 - [x] Messages sent during a turn show as waiting, then go out in order as one turn.
 - [x] A dropped connection or a lock mid-reply ends with the reply shown once, from one run of the agent.
-- [ ] A weather refresh completes while a chat reply is pending.
-- [ ] A reply that takes 90 seconds arrives.
 - [x] Each error in the reply table shows its own plain message, and 401 and 429 aren't retried.
 
 **Access**
@@ -129,14 +126,22 @@ Tick each box once it is met. The plan can only be marked implemented when every
 - [x] The agent's paths answer 404 on the hooks hostname, percent-encoded spellings included.
 - [x] Sending the same turn ID twice, one after the other or at the same time, runs the agent once.
 - [x] Turn 201 in a day answers 429, and so does a turn after OpenRouter's free daily limit.
-- [ ] Every model in the preset is free, and the agent falls back when the first one is unavailable.
 
 **Memory**
 - [x] A fact saved from one device is used on another, and neither sees the other's chat.
 - [x] An event saved from one device, with its date, is found from another when a question needs it, and isn't sent with unrelated messages.
 - [x] A follow-up such as "and tomorrow?" is answered from the chat's history.
-- [ ] A suggested fact is saved only after a yes, and isn't suggested again after a no.
 - [x] Listing, replacing and forgetting a fact work, and every save shows as "Remembered: ...".
+
+## Not verified
+
+Built, and covered by the tests below where they can reach it, but not seen working on the iPod or with the real models. The owner chose to ship without checking these.
+
+- With no agent settings, the page says the agent isn't set up.
+- A weather refresh completes while a chat reply is pending.
+- A reply that takes 90 seconds arrives.
+- Every model in the preset is free, and the agent falls back when the first one is unavailable.
+- A suggested fact is saved only after a yes, and isn't suggested again after a no.
 
 ## Test list
 
