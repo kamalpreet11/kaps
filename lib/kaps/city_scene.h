@@ -158,26 +158,44 @@ size_t kaps_city_cloud_field(double seconds, double cover, const kaps_city_frame
 
 /* --- the forecast card --- */
 
-/* One card of glass at the bottom of the screen. Inside it, with the same
- * padding above and below: a row with the city's name and the ticker, a
- * hairline, and a row with the week's icons. */
+/* Shut, the card is out of sight below the screen and only its handle shows: a
+ * tab of glass standing on the bottom edge with the city's name on it. Opened,
+ * the card slides up from under the edge, the tab riding on its top: the
+ * conditions line, a hairline, and the week, each day with its name, icon, high
+ * and low. */
 typedef struct {
-  double x, y, w, h;
-  double pad;              /* what text and icons keep clear of the card's sides */
-  double head_y, head_h;   /* the row with the name and the ticker */
-  double rule_y;           /* the hairline between the rows */
-  double icons_y, icons_h; /* the icons' row */
+  double x, y, w, h;                        /* the glass under the tab, as far up as asked; `h` never changes */
+  double pad;                               /* what text and icons keep clear of the card's sides */
+  double open;                              /* how far open, 0 to 1 */
+  double tab_x, tab_y, tab_w, tab_h;        /* the tab standing on the card's top edge, holding the city's name */
+  double line_y, line_h;                    /* the conditions line */
+  double rule_y;                            /* the hairline over the week */
+  double week_y, week_h;                    /* the week */
+  double names_y, icons_y, highs_y, lows_y; /* the middle of each of the week's rows */
 } kaps_city_card;
 
-/* It runs the screen's width under the pet. Where the pet's cushion sits too low
- * for that (the landscape view), it starts to the right of the cushion instead.
- * `pet_right` and `pet_bottom` are where the pet's drawing ends; 0 for none. */
-kaps_city_card kaps_city_card_of(double width, double height, double pet_right, double pet_bottom);
-/* Where a day's icon is centred: seven spread evenly, the first and last half a pill inside the padding. */
+/* The card stands beside the pet's cushion where that leaves it wide enough (the
+ * landscape view); otherwise it runs the screen's width and, open, covers the
+ * pet. `pet_right` is where the pet's drawing ends; 0 for none. `name_width` is
+ * how wide the city's name is drawn: the tab is cut to fit it, within limits.
+ * `open` is how far up the card is, 0 to 1. */
+kaps_city_card kaps_city_card_of(double width, double height, double pet_right, double name_width, double open);
+/* Where a day's column is centred: seven spread evenly, the first and last half a pill inside the padding. */
 double kaps_city_card_slot(const kaps_city_card *card, int day);
-/* The day a touch picks: the nearest icon, for a touch on the icons' row or just under the card.
- * -1 for a touch anywhere else or on a day the forecast lacks. */
+/* The day a touch picks: the nearest column, for a touch on the week's rows or just under the
+ * card, once the card is fully open. -1 for a touch anywhere else, on a day the forecast lacks,
+ * or while the card is shut or moving. */
 int kaps_city_card_day_at(const kaps_city_card *card, double x, double y, int days);
+/* Whether a touch asks the card to open or shut: on the tab, with some slack round it, or, once
+ * any of the card shows, on the conditions line. */
+int kaps_city_card_tab_at(const kaps_city_card *card, double x, double y);
+
+#define KAPS_CITY_DRAWER_SECONDS 0.35
+/* How far open the week is, `since` seconds after it set off from `from` toward open
+ * (`opening` not 0) or shut: it starts and ends gently. */
+double kaps_city_drawer(double from, int opening, double since);
+/* An open week shuts by itself 30 seconds after the last touch on the card. */
+int kaps_city_drawer_timed_out(double since_touch);
 
 /* --- the ticker --- */
 

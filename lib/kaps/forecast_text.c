@@ -1,6 +1,7 @@
 #include "forecast_text.h"
 
 #include <math.h>
+#include <stdio.h>
 
 #include "clock.h"
 #include "weather_codes.h"
@@ -95,4 +96,21 @@ int kaps_conditions_text(const kaps_forecast *forecast, const kaps_om_day *today
     }
   }
   return out->failed ? -1 : 0;
+}
+
+static void day_degrees(double celsius, kaps_units units, char *buf, size_t size) {
+  if (!kaps_om_has(celsius)) {
+    snprintf(buf, size, "--");
+    return;
+  }
+  long value = lround(kaps_weather_temperature(celsius, units));
+  snprintf(buf, size, "%ld" DEGREE, value == 0 ? 0L : value); /* never "-0" */
+}
+
+void kaps_day_text_of(const kaps_om_day *day, long utc_offset, kaps_units units, kaps_day_text *out) {
+  struct tm local;
+  kaps_weather_city_time(day->time, utc_offset, &local);
+  snprintf(out->name, sizeof out->name, "%s", day_names[local.tm_wday % 7]);
+  day_degrees(day->temperature_max, units, out->high, sizeof out->high);
+  day_degrees(day->temperature_min, units, out->low, sizeof out->low);
 }

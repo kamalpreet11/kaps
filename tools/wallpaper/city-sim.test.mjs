@@ -235,43 +235,104 @@ test("city scene: a line too long for its box scrolls round and round, and one t
   assert.equal(scene.marquee(NaN, 300, 120, 40, 24), 0);
 });
 
-test("city scene: the forecast card sits under the pet with even margins, and beside it when there is no room under", () => {
-  const tall = scene.card(320, 480, { right: 112, bottom: 406 });
-  assert.deepEqual([tall.x, tall.w], [10, 300], "upright, it runs the screen's width with the same margin each side");
-  assert.equal(480 - (tall.y + tall.h), 8, "and sits just off the bottom");
-  assert.ok(tall.y >= 406 - 3, "wholly under the pet");
-  const wide = scene.card(480, 320, { right: 117, bottom: 270.4 });
+test("city scene: shut, only the card's handle shows; open, the card has slid up from under the screen", () => {
+  const pet = { right: 112 };
+  const tall = scene.card(320, 480, pet, 80);
+  assert.deepEqual([tall.x, tall.w], [10, 300], "upright it runs the screen's width");
+  assert.equal(tall.y, 480, "shut, the card itself is under the screen's bottom edge");
+  assert.equal(tall.tab.y + tall.tab.h, 480, "and only the tab shows, standing on that edge");
+  assert.ok(tall.tab.h >= 24 && tall.tab.h <= 30, "big enough for the city's name and a thumb");
+  assert.equal(tall.tab.w, 80 + 32, "it is cut to the name, with room either side");
+  assert.equal(scene.card(320, 480, pet, 20).tab.w, 64, "a short name still gets a tab worth touching");
+  assert.equal(scene.card(320, 480, pet, 0).tab.w, 64);
+  assert.equal(scene.card(320, 480, pet, NaN).tab.w, 64);
+  assert.equal(scene.card(320, 480, pet, 900).tab.w, 300 - 48, "a very long name's tab stops short of the card's corners");
+  const wide = scene.card(480, 320, { right: 117 }, 80);
   assert.equal(wide.h, tall.h, "turned, it is the same card");
-  assert.ok(wide.y < 270.4, "which no longer fits under the pet");
-  assert.equal(wide.x, 125, "so it starts to the right of the cushion");
+  assert.equal(wide.x, 125, "which stands to the right of the cushion");
   assert.equal(480 - (wide.x + wide.w), 10, "and keeps its margin on the right");
-  assert.deepEqual([scene.card(480, 320, null).x, scene.card(480, 320, null).w], [10, 460], "with no pet's place to mind it runs the width");
-  for (const card of [tall, wide]) {
-    // Inside the card: the name's row, a hairline, the icons' row, with padding all round.
-    assert.equal(card.headY - card.y, card.y + card.h - (card.iconsY + card.iconsH), "as much room above the name's row as under the icons'");
-    assert.ok(card.headY - card.y >= 7, "and enough of it");
-    assert.ok(card.ruleY > card.headY + card.headH && card.ruleY < card.iconsY, "the hairline lies between the rows");
-    assert.ok(Math.abs(card.ruleY - (card.headY + card.headH) - (card.iconsY - card.ruleY)) < 1e-9, "half way");
-    assert.ok(card.pad >= 12, "text and icons keep clear of the card's sides");
+  assert.deepEqual([scene.card(480, 320, null, 80).x, scene.card(480, 320, null, 80).w], [10, 460], "with no pet's place to mind it runs the width");
+  for (const [w, h, ends] of [[320, 480, pet], [480, 320, { right: 117 }]]) {
+    const shut = scene.card(w, h, ends, 80, 0), half = scene.card(w, h, ends, 80, 0.5), open = scene.card(w, h, ends, 80, 1);
+    assert.equal(h - (open.y + open.h), 8, "open, it floats just off the bottom");
+    assert.ok(Math.abs(half.y - (shut.y + open.y) / 2) < 1e-9, "half open is half way");
+    for (const c of [shut, half, open]) {
+      assert.deepEqual([c.x, c.w, c.h], [shut.x, shut.w, open.h], "its size and sides never change");
+      assert.ok(Math.abs(c.tab.x + c.tab.w / 2 - (c.x + c.w / 2)) < 1e-9, "the tab is in the middle");
+      assert.ok(Math.abs(c.tab.y + c.tab.h - c.y) < 1e-9, "and stands on the top edge");
+      assert.equal(c.tab.w, shut.tab.w);
+      assert.ok(Math.abs(c.lineY - c.y - (open.lineY - open.y)) < 1e-9 && Math.abs(c.lowsY - c.y - (open.lowsY - open.y)) < 1e-9, "everything on the card rides with it");
+      assert.ok(c.pad >= 12, "text and icons keep clear of the card's sides");
+    }
+    assert.ok(open.lineY - open.y >= 10, "there is air above the conditions line");
+    assert.ok(open.y + open.h - (open.weekY + open.weekH) >= 10, "and under the week");
+    assert.ok(open.namesY - open.weekY >= 10 && open.weekY + open.weekH - open.lowsY >= 10, "a day keeps clear of its pill's ends");
+    assert.ok(open.ruleY > open.lineY + open.lineH && open.ruleY < open.weekY, "the hairline lies between the line and the week");
+    assert.ok(open.weekY < open.namesY && open.namesY < open.iconsY && open.iconsY < open.highsY && open.highsY < open.lowsY && open.lowsY < open.weekY + open.weekH, "day, icon, high, low, top to bottom");
+    assert.ok(open.highsY - open.iconsY >= 14 && open.lowsY - open.highsY >= 11, "with room for each");
   }
 });
 
-test("city scene: the week's icons are spread evenly across the card, and a tap picks the day under it", () => {
-  const card = scene.card(320, 480, { right: 112, bottom: 406 });
-  const at = Array.from({ length: 7 }, (_, day) => scene.cardSlot(card, day));
+test("city scene: the week slides open and shut with an ease, and shuts by itself after 30 seconds", () => {
+  const T = scene.DRAWER_SECONDS;
+  assert.ok(T >= 0.25 && T <= 0.5, "about a third of a second");
+  assert.equal(scene.drawer(0, true, 0), 0, "it starts where it was");
+  assert.equal(scene.drawer(0, true, T), 1, "and is open when its time is up");
+  assert.equal(scene.drawer(0, true, 99), 1);
+  assert.ok(Math.abs(scene.drawer(0, true, T / 2) - 0.5) < 1e-9, "half way at half time");
+  assert.ok(scene.drawer(0, true, T * 0.1) < 0.05, "it starts gently");
+  assert.ok(scene.drawer(0, true, T * 0.9) > 0.95, "and ends gently");
+  let last = 0;
+  for (let t = 0; t <= T; t += T / 40) {
+    const at = scene.drawer(0, true, t);
+    assert.ok(at >= last && at <= 1, "always opening");
+    last = at;
+  }
+  assert.equal(scene.drawer(1, false, 0), 1);
+  assert.equal(scene.drawer(1, false, T), 0, "shutting is the same, the other way");
+  assert.ok(Math.abs(scene.drawer(1, false, T / 2) - 0.5) < 1e-9);
+  assert.equal(scene.drawer(0.4, false, 0), 0.4, "turned round half way, it goes back from where it was");
+  assert.equal(scene.drawer(0.4, true, T), 1);
+  assert.equal(scene.drawer(0, true, -1), 0, "a clock that went backwards moves nothing");
+  assert.equal(scene.drawer(0, true, NaN), 1, "and a time that is not a number shows it arrived");
+  assert.equal(scene.drawerTimedOut(29.9), false);
+  assert.equal(scene.drawerTimedOut(30), true, "30 seconds after the last touch it shuts");
+});
+
+test("city scene: a touch on the handle opens the card, and a tap on a day picks it only when the card is open", () => {
+  const pet = { right: 112 };
+  const shut = scene.card(320, 480, pet, 80, 0), half = scene.card(320, 480, pet, 80, 0.5), open = scene.card(320, 480, pet, 80, 1);
+  const at = Array.from({ length: 7 }, (_, day) => scene.cardSlot(open, day));
   const step = at[1] - at[0];
-  for (let day = 1; day < 7; day++) assert.ok(Math.abs(at[day] - at[day - 1] - step) < 1e-9, "one step apart");
-  assert.ok(Math.abs(at[0] - (card.x + card.pad) - (card.x + card.w - card.pad - at[6])) < 1e-9, "as far from the left padding as from the right");
-  assert.ok(at[0] - 19 >= card.x + card.pad - 1e-9, "the pill on the first day stays inside the padding");
-  const row = card.iconsY + card.iconsH / 2;
-  for (let day = 0; day < 7; day++) assert.equal(scene.cardDayAt(card, at[day], row, 7), day);
-  assert.equal(scene.cardDayAt(card, at[2] + step * 0.4, row, 7), 2, "a tap a little off still finds the nearest day");
-  assert.equal(scene.cardDayAt(card, at[2] + step * 0.6, row, 7), 3);
-  assert.equal(scene.cardDayAt(card, at[3], card.headY + 4, 7), -1, "a tap on the name's row picks nothing");
-  assert.equal(scene.cardDayAt(card, at[3], card.y - 20, 7), -1, "nor one above the card");
-  assert.equal(scene.cardDayAt(card, card.x - 4, row, 7), -1, "nor one off its side");
-  assert.equal(scene.cardDayAt(card, at[5], row, 4), -1, "nor one on a day the forecast does not reach");
-  assert.equal(scene.cardDayAt(card, at[6], card.y + card.h + 4, 7), 6, "a thumb landing just under the card still counts");
+  for (let day = 1; day < 7; day++) assert.ok(Math.abs(at[day] - at[day - 1] - step) < 1e-9, "the week's columns are one step apart");
+  assert.ok(Math.abs(at[0] - (open.x + open.pad) - (open.x + open.w - open.pad - at[6])) < 1e-9, "as far from the left padding as from the right");
+  assert.ok(at[0] - 19 >= open.x + open.pad - 1e-9, "the pill on the first day stays inside the padding");
+  assert.ok(step >= 34, "wide enough for a day's temperatures");
+  for (const c of [shut, half, open]) {
+    const mid = c.x + c.w / 2;
+    assert.equal(scene.cardTabAt(c, mid, c.tab.y + c.tab.h / 2), true, "a touch on the tab");
+    assert.equal(scene.cardTabAt(c, mid, c.tab.y - 6), true, "or a little above it, for a thumb");
+    assert.equal(scene.cardTabAt(c, c.tab.x + 2, c.tab.y + 3), true, "or at its corner");
+    assert.equal(scene.cardTabAt(c, c.tab.x + c.tab.w - 2, c.y - 1), true);
+    assert.equal(scene.cardTabAt(c, mid, c.tab.y - 30), false, "but not well above it");
+    assert.equal(scene.cardTabAt(c, c.x + 20, c.tab.y + 4), false, "nor beside it, which is the scene");
+    assert.equal(scene.cardTabAt(c, NaN, c.tab.y + 4), false);
+  }
+  assert.equal(scene.cardTabAt(open, open.x + open.pad, open.lineY + 4), true, "on the open card the conditions line counts too");
+  assert.equal(scene.cardTabAt(open, open.x - 4, open.lineY + 4), false, "but not off its side");
+  assert.equal(scene.cardTabAt(open, at[3], open.iconsY), false, "the week's rows are not the tab");
+  for (let day = 0; day < 7; day++) {
+    for (const row of [open.namesY, open.iconsY, open.highsY, open.lowsY]) assert.equal(scene.cardDayAt(open, at[day], row, 7), day, "anywhere down a day's column picks it");
+  }
+  assert.equal(scene.cardDayAt(open, at[2] + step * 0.4, open.iconsY, 7), 2, "a tap a little off still finds the nearest day");
+  assert.equal(scene.cardDayAt(open, at[2] + step * 0.6, open.iconsY, 7), 3);
+  assert.equal(scene.cardDayAt(open, at[3], open.lineY + 4, 7), -1, "a tap on the conditions line picks no day");
+  assert.equal(scene.cardDayAt(open, at[3], open.tab.y + 4, 7), -1, "nor one on the tab");
+  assert.equal(scene.cardDayAt(open, open.x - 4, open.iconsY, 7), -1, "nor one off its side");
+  assert.equal(scene.cardDayAt(open, at[5], open.iconsY, 4), -1, "nor one on a day the forecast does not reach");
+  assert.equal(scene.cardDayAt(open, at[6], open.y + open.h + 4, 7), 6, "a thumb landing just under the card still counts");
+  assert.equal(scene.cardDayAt(open, NaN, open.iconsY, 7), -1);
+  assert.equal(scene.cardDayAt(half, at[3], half.iconsY, 7), -1, "while it is still moving there are no days to pick");
 });
 
 test("city scene: the temperature billboard is blue when cold and red when hot, with no jumps", () => {

@@ -214,34 +214,77 @@ export function cloudField(seconds, cover, frame, shapes) {
 
 // --- the forecast card ---------------------------------------------------------
 
-// One card of glass at the bottom of the screen. Inside it, with the same padding
-// above and below: a row with the city's name and the ticker, a hairline, and a
-// row with the week's icons. It runs the screen's width under the pet. Where the
-// pet's cushion sits too low for that (the landscape view), it starts to the
-// right of the cushion instead. `pet` is where the pet's drawing ends:
-// { right, bottom }, or null.
-export function card(width, height, pet = null) {
-  const margin = 10, pad = 14, room = 8, head = 18, between = 6, icons = 26;
-  const h = room + head + between + icons + room;
-  const y = height - 8 - h;
+// Shut, the card is out of sight below the screen and only its handle shows: a
+// tab of glass standing on the bottom edge with the city's name on it. Opened,
+// the card slides up from under the edge, the tab riding on its top: the
+// conditions line, a hairline, and the week, each day with its name, icon, high
+// and low. `open` is how far up it is, 0 to 1; its size never changes.
+// The card stands beside the pet's cushion where that leaves it wide enough (the
+// landscape view); otherwise it runs the screen's width and, open, covers the
+// pet. `pet` is where the pet's drawing ends: { right }, or null. `nameWidth` is
+// how wide the city's name is drawn: the tab is cut to fit it, within limits.
+export function card(width, height, pet = null, nameWidth = 0, open = 0) {
+  const margin = 10, pad = 14, above = 10, line = 16, under = 10, between = 10, enough = 300;
+  const rows = { names: 15, icons: 24, highs: 15, lows: 15 }, inside = 4; // `inside`: room in the pill above and below a day
+  const week = inside + rows.names + rows.icons + rows.highs + rows.lows + inside;
+  const h = above + line + between + week + under;
   let x = margin;
-  if (pet && pet.right > 0 && y < pet.bottom - 3) x = Math.max(margin, pet.right + 8);
-  return { x, y, w: width - margin - x, h, pad, headY: y + room, headH: head, ruleY: y + room + head + between / 2, iconsY: y + room + head + between, iconsH: icons };
+  if (pet && pet.right > 0 && width - margin - (pet.right + 8) >= enough) x = pet.right + 8;
+  const w = width - margin - x;
+  // Shut, its top edge is the screen's bottom edge; open, it floats just off the bottom.
+  const y = height - (h + 8) * Math.min(1, Math.max(0, open));
+  const tab = { w: Math.min(w - 48, Math.max(64, nameWidth > 0 ? nameWidth + 32 : 0)), h: 26 };
+  const lineY = y + above, weekY = lineY + line + between, top = weekY + inside;
+  return {
+    x, y, w, h, pad, open,
+    tab: { x: x + w / 2 - tab.w / 2, y: y - tab.h, w: tab.w, h: tab.h },
+    lineY, lineH: line,
+    ruleY: lineY + line + between / 2,
+    weekY, weekH: week,
+    // The middle of each of the week's rows.
+    namesY: top + rows.names / 2,
+    iconsY: top + rows.names + rows.icons / 2,
+    highsY: top + rows.names + rows.icons + rows.highs / 2,
+    lowsY: top + rows.names + rows.icons + rows.highs + rows.lows / 2,
+  };
 }
 
-// Where a day's icon is centred: seven of them spread evenly, the first and last
-// half a pill inside the card's padding.
+// Where a day's column is centred: seven of them spread evenly, the first and
+// last half a pill inside the card's padding.
 const PILL = 38;
 const cardStep = (c) => (c.w - 2 * c.pad - PILL) / 6;
 export const cardSlot = (c, day) => c.x + c.pad + PILL / 2 + day * cardStep(c);
 
-// The day a touch picks: the nearest icon, for a touch on the icons' row or just
-// under the card. -1 for a touch anywhere else or on a day the forecast lacks.
+// The day a touch picks: the nearest column, for a touch on the week's rows or
+// just under the card, once the card is fully open. -1 for a touch anywhere
+// else, on a day the forecast lacks, or while the card is shut or moving.
 export function cardDayAt(c, x, y, days) {
-  if (!(x >= c.x && x <= c.x + c.w) || !(y >= c.iconsY - 3 && y <= c.y + c.h + 8)) return -1;
+  if (!(c.open >= 1)) return -1;
+  if (!(x >= c.x && x <= c.x + c.w) || !(y >= c.weekY - 3 && y <= c.y + c.h + 8)) return -1;
   const day = Math.min(6, Math.max(0, Math.round((x - cardSlot(c, 0)) / cardStep(c))));
   return day < days ? day : -1;
 }
+
+// Whether a touch asks the card to open or shut: on the tab, with some slack
+// round it, or, once any of the card shows, on the conditions line.
+export function cardTabAt(c, x, y) {
+  const slack = 10;
+  if (x >= c.tab.x - slack && x <= c.tab.x + c.tab.w + slack && y >= c.tab.y - slack && y <= c.y) return true;
+  return c.open > 0 && x >= c.x && x <= c.x + c.w && y >= c.y && y < c.weekY - 3;
+}
+
+// How far open the week is, `since` seconds after it set off from `from` toward
+// open (1) or shut (0): it starts and ends gently.
+export const DRAWER_SECONDS = 0.35;
+export function drawer(from, opening, since) {
+  const to = opening ? 1 : 0;
+  if (Number.isNaN(since)) return to;
+  const t = Math.min(1, Math.max(0, since / DRAWER_SECONDS));
+  return from + (to - from) * (t * t * (3 - 2 * t));
+}
+
+// An open week shuts by itself this long after the last touch on the card.
+export const drawerTimedOut = (sinceTouch) => sinceTouch >= FORECAST_HOLD;
 
 // --- the ticker ---------------------------------------------------------------
 

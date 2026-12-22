@@ -25,4 +25,14 @@ int kaps_forecast_text(const kaps_forecast_text_input *in, long now, kaps_buf *o
  * the line is empty. Returns 0, or -1 if memory ran out. */
 int kaps_conditions_text(const kaps_forecast *forecast, const kaps_om_day *today, kaps_units units, kaps_buf *out);
 
+/* What the City wallpaper's week says for one day: "Tue", "12°", "-1°". The
+ * day is named in the city's own time; a temperature the service did not send
+ * is "--". */
+typedef struct {
+  char name[4];
+  char high[12];
+  char low[12];
+} kaps_day_text;
+void kaps_day_text_of(const kaps_om_day *day, long utc_offset, kaps_units units, kaps_day_text *out);
+
 #endif
