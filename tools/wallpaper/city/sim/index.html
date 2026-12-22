@@ -1,0 +1,701 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>City wallpaper preview</title>
+<style>
+  body { margin: 0; background: #1c1c1e; color: #e8e6e1; font: 14px/1.4 -apple-system, "Helvetica Neue", sans-serif; display: flex; align-items: flex-start; gap: 24px; padding: 20px; }
+  canvas { background: #000; box-shadow: 0 0 0 1px #3a3a3c; cursor: pointer; }
+  .panel { width: 300px; }
+  h1 { font-size: 16px; margin: 0 0 12px; }
+  label { display: block; margin: 12px 0 4px; }
+  input[type=range] { width: 100%; }
+  .row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+  button, select { font: inherit; padding: 4px 10px; }
+  .value { color: #a9a6a0; float: right; }
+  p { color: #a9a6a0; }
+</style>
+</head>
+<body>
+<canvas id="screen"></canvas>
+<div class="panel">
+  <h1>City wallpaper preview</h1>
+  <p>The same layers and the same steps the iPod will use: tint, add, cut-out. Tap a day on the strip to see its forecast for 30 seconds.</p>
+  <label>Time of day <span class="value" id="clock"></span></label>
+  <input id="time" type="range" min="0" max="1439" value="780">
+  <div class="row">
+    <button id="play">Play</button>
+    <select id="speed">
+      <option value="1">real time</option>
+      <option value="60">1 min per second</option>
+      <option value="600" selected>10 min per second</option>
+      <option value="3600">1 hour per second</option>
+    </select>
+  </div>
+  <label>View</label>
+  <select id="view">
+    <option value="/build/wallpaper/city/portrait">Portrait</option>
+    <option value="/build/wallpaper/city/landscape">Landscape</option>
+  </select>
+  <label>Today's weather</label>
+  <select id="weather">
+    <option value="clear">Clear</option><option value="partly" selected>Partly cloudy</option><option value="cloudy">Cloudy</option>
+    <option value="fog">Fog</option><option value="rain">Rain</option><option value="storm">Thunderstorm</option><option value="snow">Snow</option>
+  </select>
+  <label>Pet on the balcony</label>
+  <select id="pet"><option value="cat">Cat</option><option value="beagle">Beagle</option><option value="">None</option></select>
+  <label>Temperature now <span class="value" id="tempValue"></span></label>
+  <input id="temp" type="range" min="-10" max="40" value="18">
+  <label>Unread <span class="value" id="unreadValue"></span></label>
+  <input id="unread" type="range" min="0" max="12" value="3">
+  <label>Moon phase <span class="value" id="moonValue"></span></label>
+  <input id="moon" type="range" min="0" max="100" value="62">
+  <div class="row"><button id="train">Send the next train</button></div>
+  <div class="row"><label><input id="big" type="checkbox" checked> Twice the iPod's size</label></div>
+  <p id="state"></p>
+</div>
+<script type="module">
+import * as scene from "./scene.mjs";
+
+const params = new URLSearchParams(location.search);
+const view = params.get("view") || "/build/wallpaper/city/portrait";
+const manifest = await (await fetch(view + "/manifest.json")).json();
+const picture = (file) => new Promise((done, failed) => {
+  const image = new Image();
+  image.onload = () => done(image);
+  image.onerror = () => failed(new Error("could not load " + file));
+  image.src = view + "/" + file;
+});
+const rainPlate = manifest.layers.rain ? await picture(manifest.layers.rain) : null;
+const snowPlate = manifest.layers.snow ? await picture(manifest.layers.snow) : null;
+const [colour, lights, strings, front, road, movers, clouds] = await Promise.all([
+  picture(manifest.layers.colour), picture(manifest.layers.lights), picture(manifest.layers.strings),
+  picture(manifest.layers.front), picture(manifest.layers.road), picture(manifest.pieces.movers), picture(manifest.pieces.clouds),
+]);
+
+// Each pet's poses, cut from the owner's picture and its edited versions.
+const pets = {};
+for (const [name, poses] of Object.entries(manifest.pets || {})) {
+  pets[name] = {};
+  for (const [pose, entry] of Object.entries(poses)) {
+    const art = await picture(entry.file);
+    pets[name][pose] = { art, box: entry.box, lit: null };
+  }
+}
+const [W, H] = manifest.size;
+const master = { width: manifest.master[0], height: manifest.master[1] };
+const toScreen = W / master.width;
+const frame = { width: W, height: H, skyline: H * manifest.skyline, top: 30 };
+const day = { sunrise: 6 * 60 + 10, sunset: 19 * 60 + 40, moonrise: 20 * 60 + 30, moonset: 5 * 60 + 20 };
+const city = params.get("city") || "Tokyo";
+// The week on the strip: today's weather comes from the menu, the rest is a sample forecast (WMO codes).
+const week = [null, 2, 3, 63, 95, 45, 73];
+// Where the rails meet, in the master picture's pixels. The train's own box comes from the manifest.
+const vanish = { x: Number(params.get("vx") || manifest.vanish[0]), y: Number(params.get("vy") || manifest.vanish[1]) };
+const trainBox = manifest.movers[0].box;
+
+const screen = document.getElementById("screen");
+const sheet = (w, h) => Object.assign(document.createElement("canvas"), { width: Math.max(1, Math.round(w)), height: Math.max(1, Math.round(h)) });
+const rgb = (c, a = 1) => `rgba(${c.map((v) => Math.round(Math.min(1, Math.max(0, v)) * 255)).join(",")},${a})`;
+const chance = (i, n) => { const x = Math.sin(i * 127.1 + n * 311.7) * 43758.5453; return x - Math.floor(x); };
+
+// A picture multiplied by a tint, keeping its own cut-out: one textured quad with a colour on the iPod.
+function tinted(target, image, tint, w, h) {
+  const ctx = target.getContext("2d");
+  ctx.globalCompositeOperation = "copy";
+  ctx.drawImage(image, 0, 0, w, h);
+  ctx.globalCompositeOperation = "multiply";
+  ctx.fillStyle = rgb(tint);
+  ctx.fillRect(0, 0, w, h);
+  ctx.globalCompositeOperation = "destination-in";
+  ctx.drawImage(image, 0, 0, w, h);
+  return target;
+}
+
+// The movers, sorted once: the train, the cat's balcony, cars that drive the avenue, and what stands still.
+const frontPixels = (() => {
+  const probe = sheet(W, H);
+  const ctx = probe.getContext("2d");
+  ctx.drawImage(front, 0, 0, W, H);
+  return ctx.getImageData(0, 0, W, H).data;
+})();
+const isFront = (x, y) => frontPixels[(Math.round(y * toScreen) * W + Math.round(x * toScreen)) * 4 + 3] > 128;
+const centre = (box) => ({ x: (box[0] + box[2]) / 2, y: (box[1] + box[3]) / 2 });
+const trainFront = { x: trainBox[2] - 40, y: trainBox[3] };
+const leftOfTrack = (p) => (trainFront.x - vanish.x) * (p.y - vanish.y) - (trainFront.y - vanish.y) * (p.x - vanish.x) > 0;
+const piece = (box) => {
+  const part = sheet(box[2] - box[0], box[3] - box[1]);
+  part.getContext("2d").drawImage(movers, box[0], box[1], part.width, part.height, 0, 0, part.width, part.height);
+  return part;
+};
+const cars = [];
+const still = [];
+const balcony = [];
+manifest.movers.forEach((mover, i) => {
+  if (i === 0) return;
+  const at = centre(mover.box);
+  const entry = { box: mover.box, art: piece(mover.box), lit: sheet(mover.box[2] - mover.box[0], mover.box[3] - mover.box[1]), id: i };
+  if (isFront(at.x, at.y)) balcony.push(entry);
+  else if (mover.area >= 1500 && leftOfTrack(at) && at.y > vanish.y + 60) cars.push(entry);
+  else still.push(entry);
+});
+const lanes = cars.map((car) => (centre(car.box).x - vanish.x) / (centre(car.box).y - vanish.y)).sort((a, b) => a - b);
+const middle = lanes[Math.floor(lanes.length / 2)] ?? 0;
+for (const car of cars) {
+  const at = centre(car.box);
+  car.restY = car.box[3];
+  car.direction = (at.x - vanish.x) / (at.y - vanish.y) > middle ? 1 : -1; // lanes by the railway run away from the balcony
+  car.head = chance(car.id, 5) * 40;
+}
+// Each car drives the loop twice over, half a loop apart, so the avenue is never empty.
+cars.push(...cars.map((car) => ({ ...car, lit: sheet(car.art.width, car.art.height), id: car.id + 100, head: car.head + 31 + chance(car.id, 6) * 9 })));
+for (const poses of Object.values(pets)) for (const pose of Object.values(poses)) pose.lit = sheet(pose.art.width, pose.art.height);
+let pet = null; // { pose, time }: where the pet is in its routine
+window.kaps = { cars, still, balcony };
+const trainArt = piece(trainBox);
+const trainLit = sheet(trainArt.width, trainArt.height);
+
+const stars = Array.from({ length: 90 }, (_, i) => ({ x: chance(i, 1) * W, y: chance(i, 2) * H * 0.5, size: 0.4 + chance(i, 3) * 0.7, beat: chance(i, 4) * 6.28 }));
+
+let scale = 2;
+let lit, frontLit, roadSheet, glassSheet, cloudLit;
+function resize() {
+  scale = document.getElementById("big").checked ? 2 : 1;
+  screen.width = W * scale;
+  screen.height = H * scale;
+  lit = sheet(W * scale, H * scale);
+  frontLit = sheet(W * scale, H * scale);
+  roadSheet = sheet(W * scale, H * scale);
+  glassSheet = sheet(W * scale, H * scale);
+  cloudLit = sheet(clouds.width, clouds.height);
+}
+
+function drawMoon(ctx, at, phase, sky) {
+  const r = 8;
+  ctx.fillStyle = "rgb(240,238,226)";
+  ctx.beginPath();
+  ctx.arc(at.x, at.y, r, 0, Math.PI * 2);
+  ctx.fill();
+  // The dark part: half the disc, widened or narrowed by the terminator's ellipse.
+  const lean = Math.cos(2 * Math.PI * phase);
+  ctx.save();
+  ctx.translate(at.x, at.y);
+  if (phase > 0.5) ctx.scale(-1, 1);
+  ctx.fillStyle = rgb(sky.map((v) => v * 0.9 + 0.02), 0.94);
+  ctx.beginPath();
+  ctx.arc(0, 0, r + 0.3, -Math.PI / 2, Math.PI / 2, true);
+  ctx.ellipse(0, 0, (r + 0.3) * Math.abs(lean), r + 0.3, 0, Math.PI / 2, -Math.PI / 2, lean > 0);
+  ctx.fill();
+  ctx.restore();
+}
+
+// The train is drawn in thin rows, each shrunk toward the vanishing point by its own distance.
+function drawTrain(ctx, source, along) {
+  const [x0, y0, x1, y1] = trainBox;
+  const band = 3;
+  for (let y = y0; y < y1; y += band) {
+    const left = scene.alongTrack({ x: x0, y }, along, vanish, y1);
+    if (left.scale <= 0.03 || left.scale > 9) continue;
+    ctx.drawImage(source, 0, y - y0, x1 - x0, band,
+      left.x * toScreen, left.y * toScreen, (x1 - x0) * left.scale * toScreen, band * left.scale * toScreen + 0.6);
+  }
+}
+
+// --- the glass clock and forecast strip ----------------------------------
+
+// Glass: the scene behind a shape, blurred, brightened and slightly enlarged, with a bright rim.
+function glass(ctx, box, shape, strength = 1) {
+  const g = glassSheet.getContext("2d");
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.globalCompositeOperation = "copy";
+  g.filter = `blur(${3.2 * scale}px) saturate(1.35) brightness(${1 + 0.16 * strength})`;
+  const grow = 1.08;
+  const cx = (box.x + box.w / 2) * scale;
+  const cy = (box.y + box.h / 2) * scale;
+  g.drawImage(screen, cx - cx * grow, cy - cy * grow, screen.width * grow, screen.height * grow);
+  g.filter = "none";
+  g.globalCompositeOperation = "source-over";
+  g.fillStyle = `rgba(255,255,255,${0.10 * strength})`;
+  g.fillRect(0, 0, glassSheet.width, glassSheet.height);
+  g.globalCompositeOperation = "destination-in";
+  g.setTransform(scale, 0, 0, scale, 0, 0);
+  shape(g);
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(glassSheet, 0, 0);
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+}
+
+const pill = (ctx, x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); };
+// In landscape the strip is slimmer and lower, so it stays clear of the cat's cushion.
+const STRIP = W > H ? { x: 12, y: H - 40, w: W - 24, h: 32 } : { x: 12, y: H - 60, w: W - 24, h: 40 };
+const slot = (i) => STRIP.x + 22 + (i * (STRIP.w - 44)) / 6;
+
+function icon(ctx, kind, x, y) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.strokeStyle = "rgba(255,255,255,0.95)";
+  ctx.fillStyle = "rgba(255,255,255,0.95)";
+  ctx.lineWidth = 1.3;
+  ctx.lineCap = ctx.lineJoin = "round";
+  const sun = (sx, sy, r) => {
+    ctx.beginPath(); ctx.arc(sx, sy, r, 0, 6.3); ctx.stroke();
+    for (let a = 0; a < 8; a++) { ctx.beginPath(); ctx.moveTo(sx + Math.cos(a * 0.785) * (r + 2), sy + Math.sin(a * 0.785) * (r + 2)); ctx.lineTo(sx + Math.cos(a * 0.785) * (r + 4), sy + Math.sin(a * 0.785) * (r + 4)); ctx.stroke(); }
+  };
+  const cloud = (cy) => { ctx.beginPath(); ctx.moveTo(-6, cy + 4); ctx.arc(-5, cy + 1, 3, 1.6, 4.6); ctx.arc(-1, cy - 2, 4, 3.6, 5.9); ctx.arc(4, cy + 1, 3, 4.9, 1.5); ctx.closePath(); ctx.stroke(); };
+  if (kind === "clear") sun(0, 0, 3.6);
+  else if (kind === "partly") { sun(3, -3, 2.6); cloud(1); }
+  else if (kind === "cloudy") cloud(-1);
+  else if (kind === "rain") { cloud(-3); for (const dx of [-4, 0, 4]) { ctx.beginPath(); ctx.moveTo(dx, 4); ctx.lineTo(dx - 1, 7); ctx.stroke(); } }
+  else if (kind === "storm") { cloud(-3); ctx.beginPath(); ctx.moveTo(1, 3); ctx.lineTo(-2, 6.5); ctx.lineTo(1, 6.5); ctx.lineTo(-1, 10); ctx.stroke(); }
+  else if (kind === "snow") { cloud(-3); for (const dx of [-4, 0, 4]) { ctx.beginPath(); ctx.arc(dx, 6, 0.9, 0, 6.3); ctx.fill(); } }
+  else if (kind === "fog") for (const dy of [-4, 0, 4]) { ctx.beginPath(); ctx.moveTo(-7, dy); ctx.bezierCurveTo(-3, dy - 2.5, 3, dy + 2.5, 7, dy); ctx.stroke(); }
+  ctx.restore();
+}
+
+// The clock: big, tall digits of liquid glass that stand in the sky BEHIND the
+// buildings, so the skyline cuts across them (drawn before the city, after the clouds).
+// It is big and stands high: the tallest towers cross only its foot.
+const CLOCK = W > H ? { right: W - 10, baseline: H * 0.335, size: 68, tall: 1.45 } : { right: W - 6, baseline: H * 0.292, size: 74, tall: 1.7 };
+function drawClock(ctx, minutes) {
+  const text = `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(Math.floor(minutes % 60)).padStart(2, "0")}`;
+  const set = (c) => {
+    c.font = `700 ${CLOCK.size}px "Helvetica Neue", "Arial Narrow", sans-serif`;
+    c.textAlign = "right";
+    c.textBaseline = "alphabetic";
+    if ("letterSpacing" in c) c.letterSpacing = "-2.5px";
+  };
+  // Every pass draws the same stretched text; `dx`, `dy` nudge it for the rim and shadow.
+  const write = (c, how, dx = 0, dy = 0) => {
+    c.save();
+    set(c);
+    c.translate(CLOCK.right + dx, CLOCK.baseline + dy);
+    c.scale(1, CLOCK.tall);
+    if (how === "fill") c.fillText(text, 0, 0); else c.strokeText(text, 0, 0);
+    c.restore();
+  };
+  set(ctx);
+  const wide = ctx.measureText(text).width;
+  const high = CLOCK.size * 0.74 * CLOCK.tall;
+  const box = { x: CLOCK.right - wide, y: CLOCK.baseline - high, w: wide, h: high };
+  // A soft shadow lifts the glass off the sky.
+  ctx.save();
+  ctx.shadowColor = "rgba(20,24,40,0.30)";
+  ctx.shadowBlur = 8;
+  ctx.shadowOffsetY = 3;
+  ctx.fillStyle = "rgba(20,24,40,0.10)";
+  write(ctx, "fill");
+  ctx.restore();
+  // The body: the sky behind it, blurred, brightened and bent.
+  glass(ctx, box, (g) => { g.fillStyle = "#fff"; write(g, "fill"); }, 2.2);
+  // A milky fill, brighter at the top and the foot, as thick glass catches light.
+  const milk = ctx.createLinearGradient(0, box.y, 0, CLOCK.baseline);
+  milk.addColorStop(0, "rgba(255,255,255,0.66)");
+  milk.addColorStop(0.5, "rgba(255,255,255,0.30)");
+  milk.addColorStop(1, "rgba(255,255,255,0.50)");
+  ctx.fillStyle = milk;
+  write(ctx, "fill");
+  // The rim: a darker edge below and right, a bright one above and left.
+  ctx.lineJoin = "round";
+  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = "rgba(40,44,70,0.22)";
+  write(ctx, "stroke", 0.6, 0.8);
+  ctx.lineWidth = 0.9;
+  ctx.strokeStyle = "rgba(255,255,255,0.88)";
+  write(ctx, "stroke", -0.3, -0.5);
+  if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
+}
+
+function drawPanel(ctx, minutes, kinds, shown) {
+  // The city's name sits on top of the strip.
+  ctx.font = '500 12px "Helvetica Neue", sans-serif';
+  ctx.textAlign = "left";
+  ctx.shadowColor = "rgba(0,0,0,0.55)";
+  ctx.shadowBlur = 3;
+  ctx.fillStyle = "rgba(255,255,255,0.95)";
+  ctx.fillText(city, STRIP.x + 10, STRIP.y - 7);
+  ctx.shadowBlur = 0;
+
+  // The forecast strip: a bar of glass, a brighter pill on the day being shown.
+  glass(ctx, STRIP, (g) => { pill(g, STRIP.x, STRIP.y, STRIP.w, STRIP.h, STRIP.h / 2); g.fillStyle = "#fff"; g.fill(); });
+  const rim = ctx.createLinearGradient(0, STRIP.y, 0, STRIP.y + STRIP.h);
+  rim.addColorStop(0, "rgba(255,255,255,0.65)");
+  rim.addColorStop(0.5, "rgba(255,255,255,0.12)");
+  rim.addColorStop(1, "rgba(255,255,255,0.35)");
+  pill(ctx, STRIP.x + 0.5, STRIP.y + 0.5, STRIP.w - 1, STRIP.h - 1, STRIP.h / 2 - 0.5);
+  ctx.strokeStyle = rim;
+  ctx.lineWidth = 0.8;
+  ctx.stroke();
+  const chosen = { x: slot(shown) - 19, y: STRIP.y + 4, w: 38, h: STRIP.h - 8 };
+  glass(ctx, chosen, (g) => { pill(g, chosen.x, chosen.y, chosen.w, chosen.h, chosen.h / 2); g.fillStyle = "#fff"; g.fill(); }, 2.4);
+  pill(ctx, chosen.x + 0.5, chosen.y + 0.5, chosen.w - 1, chosen.h - 1, chosen.h / 2 - 0.5);
+  ctx.strokeStyle = "rgba(255,255,255,0.7)";
+  ctx.stroke();
+  ctx.beginPath();
+  for (let x = STRIP.x + 16; x <= STRIP.x + STRIP.w - 16; x += 4) ctx.lineTo(x, STRIP.y + STRIP.h / 2 + Math.sin(x * 0.045) * 5);
+  ctx.strokeStyle = "rgba(255,255,255,0.22)";
+  ctx.lineWidth = 0.7;
+  ctx.stroke();
+  kinds.forEach((kind, i) => icon(ctx, kind, slot(i), STRIP.y + STRIP.h / 2));
+}
+
+// Fog as a gradient down the screen, thickest toward the skyline.
+function fogFill(ctx, horizon, grey, fog, strength) {
+  const mist = ctx.createLinearGradient(0, 0, 0, H);
+  const tone = horizon.map((v, i) => v * 0.55 + grey[i] * 0.65);
+  mist.addColorStop(0, rgb(tone, 0.5 * fog * strength));
+  mist.addColorStop(0.45, rgb(tone, 0.82 * fog * strength));
+  mist.addColorStop(0.75, rgb(tone, 0.45 * fog * strength));
+  mist.addColorStop(1, rgb(tone, 0.2 * fog * strength));
+  return mist;
+}
+
+// --- one frame ----------------------------------------------------------------
+
+let trainOffset = 0;
+let wetness = 0;   // how far the rain plate has come in, 0 to 1
+let whiteness = 0; // the same for snow
+let lastWall = null;
+let tapped = null;
+let tappedAt = 0;
+function draw(minutes, phase, wall) {
+  const kinds = week.map((code, i) => (i === 0 ? document.getElementById("weather").value : scene.weatherKind(code)));
+  const shown = scene.shownDay(tapped, wall - tappedAt);
+  const weather = scene.WEATHER[kinds[shown]];
+  const sun = scene.sunHeight(minutes, day);
+  const now = scene.light(sun, manifest.times);
+  const cover = weather.cloud;
+  // Lightning: now and then, two quick flashes.
+  const beat = (wall % 9) / 9;
+  const flash = weather.flash ? Math.max(0, 1 - beat * 22) + Math.max(0, 1 - Math.abs(beat - 0.07) * 40) * 0.7 : 0;
+  // Cloud dulls the sky toward grey and takes light off the city.
+  const dull = cover * cover;
+  const bright = Math.max(...now.ambient, now.lights * 0.3, 0.12) * (1 - weather.dim);
+  // Overcast is slate blue, not grey: the drawings never go colourless.
+  const grey = [0.44 * bright, 0.52 * bright, 0.68 * bright];
+  const passed = params.has("freeze") || lastWall === null ? 1e9 : Math.max(0, wall - lastWall);
+  lastWall = wall;
+  wetness = scene.approach(wetness, weather.wet > 0 && rainPlate ? 1 : 0, passed, 0.125);
+  whiteness = scene.approach(whiteness, weather.snow > 0 && snowPlate ? 1 : 0, passed, 0.125);
+  const top = now.skyTop.map((v, i) => v + (grey[i] * 0.85 - v) * dull * 0.9 + flash * 0.35);
+  const horizon = now.skyHorizon.map((v, i) => v + (grey[i] * 1.15 - v) * dull * 0.9 + flash * 0.35);
+  const ambient = now.ambient.map((v, i) => v * (1 - weather.dim) * [1 - 0.05 * weather.wet, 1, 1][i] + flash * 0.25);
+
+  const ctx = screen.getContext("2d");
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  ctx.globalCompositeOperation = "source-over";
+  ctx.globalAlpha = 1;
+
+  // 1. The sky.
+  const sky = ctx.createLinearGradient(0, 0, 0, H * 0.5);
+  sky.addColorStop(0, rgb(top));
+  sky.addColorStop(1, rgb(horizon));
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "#fff";
+  for (const star of stars) {
+    ctx.globalAlpha = now.stars * (1 - dull) * (0.55 + 0.45 * Math.sin(wall * 1.7 + star.beat));
+    ctx.fillRect(star.x, star.y, star.size, star.size);
+  }
+  ctx.globalAlpha = 1;
+
+  // 2. The sun and the moon, behind everything but the sky.
+  const sunAt = scene.sunPlace(minutes, day, frame);
+  if (sunAt.height > -4) {
+    // A painted sun: a flat warm disc with an ink edge and a faint halo, never a glare.
+    const low = Math.min(1, Math.max(0, 1 - sunAt.height / 18));
+    const seen = 1 - 0.85 * dull;
+    const halo = ctx.createRadialGradient(sunAt.x, sunAt.y, 9, sunAt.x, sunAt.y, 24 + 14 * low);
+    halo.addColorStop(0, `rgba(255,${Math.round(238 - 46 * low)},${Math.round(176 - 76 * low)},${0.34 * seen})`);
+    halo.addColorStop(1, `rgba(255,${Math.round(228 - 40 * low)},${Math.round(160 - 60 * low)},0)`);
+    ctx.fillStyle = halo;
+    ctx.fillRect(sunAt.x - 40, sunAt.y - 40, 80, 80);
+    ctx.globalAlpha = seen;
+    ctx.fillStyle = `rgb(255,${Math.round(240 - 62 * low)},${Math.round(186 - 106 * low)})`;
+    ctx.beginPath();
+    ctx.arc(sunAt.x, sunAt.y, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "rgba(255,252,226,0.55)";
+    ctx.beginPath();
+    ctx.arc(sunAt.x - 1.8, sunAt.y - 1.8, 6.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = `rgba(${Math.round(176 - 30 * low)},${Math.round(112 - 30 * low)},48,0.6)`;
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.arc(sunAt.x, sunAt.y, 10, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+  const moonAt = scene.moonPlace(minutes, day, frame);
+  if (moonAt.height > 0 && sun < 6) {
+    ctx.globalAlpha = Math.min(1, (6 - sun) / 8) * (1 - 0.85 * dull);
+    const t = Math.min(1, Math.max(0, moonAt.y / (H * 0.5)));
+    drawMoon(ctx, moonAt, phase, top.map((v, i) => v + (horizon[i] - v) * t));
+    ctx.globalAlpha = 1;
+  }
+
+  // 3. Clouds drift behind the buildings: separate shapes at three depths, the near ones faster.
+  if (cover > 0.02) {
+    const base = Math.max(...ambient, 0.001);
+    const dusk = [0.17, 0.19, 0.30];
+    const cloudTint = ambient.map((v, i) => (dusk[i] + (v / base - dusk[i]) * Math.min(1, base * 1.1)) * (1 - 0.45 * dull * (0.4 + weather.dim * 2)));
+    tinted(cloudLit, clouds, cloudTint, clouds.width, clouds.height);
+    if (cover > 0.7) {  // an overcast deck behind the shapes
+      ctx.fillStyle = rgb(cloudTint.map((v) => v * 0.82), (cover - 0.7) * 2.6);
+      ctx.fillRect(0, 0, W, H * 0.5);
+    }
+    for (const cloud of scene.cloudField(wall, cover, frame, manifest.clouds.length)) {
+      const [x0, y0, x1, y1] = manifest.clouds[cloud.shape];
+      ctx.globalAlpha = [0.8, 0.92, 1][cloud.depth];
+      ctx.drawImage(cloudLit, x0, y0, x1 - x0, y1 - y0, cloud.x, cloud.y, (x1 - x0) * cloud.scale * 0.55, (y1 - y0) * cloud.scale * 0.55);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // The sky's own haze in fog, behind the clock; then the clock, which the city is drawn over.
+  if (weather.fog > 0) {
+    ctx.fillStyle = fogFill(ctx, horizon, grey, weather.fog, 0.7);
+    ctx.fillRect(0, 0, W, H * 0.45);
+  }
+  drawClock(ctx, minutes);
+
+  // 4. The city: the day picture under a tint, plus the night picture, plus the string lights.
+  // In rain or snow the same drawing, painted wet or white, comes in over the day picture.
+  const litCtx = lit.getContext("2d");
+  litCtx.globalCompositeOperation = "copy";
+  litCtx.globalAlpha = 1;
+  litCtx.drawImage(colour, 0, 0, W * scale, H * scale);
+  litCtx.globalCompositeOperation = "source-over";
+  for (const [plate, share] of [[rainPlate, wetness], [snowPlate, whiteness]]) {
+    if (!plate || share <= 0) continue;
+    litCtx.globalAlpha = share;
+    litCtx.drawImage(plate, 0, 0, W * scale, H * scale);
+  }
+  litCtx.globalAlpha = 1;
+  litCtx.globalCompositeOperation = "multiply";
+  litCtx.fillStyle = rgb(ambient);
+  litCtx.fillRect(0, 0, W * scale, H * scale);
+  litCtx.globalCompositeOperation = "lighter";
+  litCtx.globalAlpha = now.lights;
+  litCtx.drawImage(lights, 0, 0, W * scale, H * scale);
+  litCtx.globalAlpha = now.strings;
+  litCtx.drawImage(strings, 0, 0, W * scale, H * scale);
+  litCtx.drawImage(strings, 0, 0, W * scale, H * scale);
+  litCtx.globalAlpha = 1;
+  litCtx.globalCompositeOperation = "destination-in";
+  litCtx.drawImage(colour, 0, 0, W * scale, H * scale);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(lit, 0, 0);
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+
+  // The billboards are lit panels on the city: a number each, glowing a little at night.
+  const data = { temperature: Number(document.getElementById("temp").value), unread: Number(document.getElementById("unread").value) };
+  for (const board of manifest.billboards || []) {
+    const text = scene.panelText(board.shows, data);
+    if (!text) continue;
+    const panel = sheet(96, 60);
+    const p = panel.getContext("2d");
+    if (board.shows === "temperature") {
+      const warm = scene.temperatureColour(data.temperature);
+      const fill = p.createLinearGradient(0, 0, 0, 60);
+      fill.addColorStop(0, rgb(warm.map((v) => Math.min(1, v * 1.18 + 0.05))));
+      fill.addColorStop(1, rgb(warm.map((v) => v * 0.82)));
+      p.fillStyle = fill;
+      p.fillRect(0, 0, 96, 60);
+    } else {
+      p.fillStyle = "#1d2a44";
+      p.fillRect(0, 0, 96, 60);
+      p.fillStyle = "#e5484d";
+      p.beginPath();
+      p.arc(48, 30, 25, 0, 6.3);
+      p.fill();
+    }
+    p.fillStyle = "#fff";
+    p.font = `700 ${text.length > 2 ? 38 : 46}px "Helvetica Neue", sans-serif`;
+    p.textAlign = "center";
+    p.textBaseline = "middle";
+    p.fillText(text, text.endsWith("°") ? 53 : 48, 33);
+    const [tl, tr, , bl] = board.quad.map(([x, y]) => [x * toScreen * scale, y * toScreen * scale]);
+    ctx.setTransform((tr[0] - tl[0]) / 96, (tr[1] - tl[1]) / 96, (bl[0] - tl[0]) / 60, (bl[1] - tl[1]) / 60, tl[0], tl[1]);
+    ctx.globalAlpha = Math.min(1, 0.55 + Math.max(...ambient) * 0.45 + now.lights * 0.4);
+    ctx.drawImage(panel, 0, 0);
+    ctx.globalAlpha = now.lights * 0.3;
+    ctx.globalCompositeOperation = "lighter";
+    ctx.drawImage(panel, 0, 0);
+    ctx.globalCompositeOperation = "source-over";
+    ctx.globalAlpha = 1;
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  }
+
+  // 5. Traffic: cars drive the avenue and pass behind whatever stands over the road.
+  const moverTint = ambient.map((v, i) => Math.min(1, v + now.lights * 0.5) * (1 - wetness * [0.34, 0.26, 0.14][i]));
+  const out = scene.traffic(now.lights);
+  const roadCtx = roadSheet.getContext("2d");
+  roadCtx.setTransform(scale, 0, 0, scale, 0, 0);
+  roadCtx.globalCompositeOperation = "source-over";
+  roadCtx.clearRect(0, 0, W, H);
+  for (const car of cars) {
+    if (chance(car.id, 9) > out) continue;
+    tinted(car.lit, car.art, moverTint, car.art.width, car.art.height);
+    const [x0, , x1, y1] = car.box;
+    const along = scene.carAlong(wall, car, vanish, master.height);
+    const base = scene.alongTrack({ x: x0, y: y1 }, along, vanish, y1);
+    const w = (x1 - x0) * base.scale * toScreen;
+    const h = car.art.height * base.scale * toScreen;
+    roadCtx.drawImage(car.lit, base.x * toScreen, base.y * toScreen - h, w, h);
+    if (now.lights > 0.3) {
+      roadCtx.globalCompositeOperation = "lighter";
+      const lamp = roadCtx.createRadialGradient(base.x * toScreen + w / 2, base.y * toScreen - h * 0.2, 0, base.x * toScreen + w / 2, base.y * toScreen - h * 0.2, w * 0.9);
+      lamp.addColorStop(0, `rgba(255,240,200,${0.5 * now.lights})`);
+      lamp.addColorStop(1, "rgba(255,240,200,0)");
+      roadCtx.fillStyle = lamp;
+      roadCtx.fillRect(base.x * toScreen - w, base.y * toScreen - h * 2, w * 3, h * 3);
+      roadCtx.globalCompositeOperation = "source-over";
+    }
+  }
+  roadCtx.globalCompositeOperation = "destination-in";
+  roadCtx.drawImage(road, 0, 0, W, H);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(roadSheet, 0, 0);
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  for (const mover of still) {
+    if (chance(mover.id, 9) > out) continue;
+    tinted(mover.lit, mover.art, moverTint, mover.art.width, mover.art.height);
+    ctx.drawImage(mover.lit, mover.box[0] * toScreen, mover.box[1] * toScreen, mover.art.width * toScreen, mover.art.height * toScreen);
+  }
+
+  // 6. The train.
+  tinted(trainLit, trainArt, moverTint, trainArt.width, trainArt.height);
+  const second = params.has("freeze") ? Number(params.get("train") || 30) : (((wall - trainOffset) % 60) + 60) % 60;
+  for (const train of scene.trains(second).reverse()) {
+    drawTrain(ctx, trainLit, train.along);
+    if (now.lights > 0.2) {
+      ctx.globalCompositeOperation = "lighter";
+      ctx.globalAlpha = now.lights * 0.18;
+      drawTrain(ctx, trainArt, train.along);
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = "source-over";
+    }
+  }
+
+  // 7. Fog lies over the city, thickest toward the skyline. It is drawn through the city's
+  // own cut-out, so the sky and the clock standing in it stay clear of it.
+  if (weather.fog > 0) {
+    const fogCtx = roadSheet.getContext("2d");
+    fogCtx.setTransform(scale, 0, 0, scale, 0, 0);
+    fogCtx.globalCompositeOperation = "copy";
+    fogCtx.fillStyle = fogFill(fogCtx, horizon, grey, weather.fog, 1);
+    fogCtx.fillRect(0, 0, W, H);
+    fogCtx.globalCompositeOperation = "destination-in";
+    fogCtx.drawImage(colour, 0, 0, W, H);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(roadSheet, 0, 0);
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  }
+
+  // 8. The balcony, in front of everything in the street, and the cat on it.
+  const frontCtx = frontLit.getContext("2d");
+  frontCtx.globalCompositeOperation = "copy";
+  frontCtx.drawImage(lit, 0, 0);
+  frontCtx.globalCompositeOperation = "destination-in";
+  frontCtx.drawImage(front, 0, 0, W * scale, H * scale);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(frontLit, 0, 0);
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  // The pet follows its routine: it stretches, walks off and walks back, never just appears.
+  const chosen = pets[document.getElementById("pet").value];
+  if (chosen) {
+    const wants = scene.catWants(minutes, weather);
+    if (params.has("freeze") || pet === null) pet = { pose: params.get("pose") || wants, time: Number(params.get("posetime") || 0) };
+    else pet = scene.catStep(pet, wants, Math.min(0.5, passed));
+    const walk = scene.catWalk(pet);
+    const pose = { "walk-out": ["walk-a", "walk-b"][walk.step], "walk-in": ["back-a", "back-b"][walk.step] }[pet.pose] || pet.pose;
+    const drawn = chosen[pose];
+    if (drawn && pet.pose !== "away") {
+      // The walk leads off the bottom edge of the balcony, drifting a little toward the railing.
+      const walking = pet.pose === "walk-out" || pet.pose === "walk-in";
+      const far = master.height - drawn.box[1] + 20;
+      const dx = walking ? walk.along * far * 0.15 : 0;
+      const dy = walking ? walk.along * far : 0;
+      tinted(drawn.lit, drawn.art, moverTint, drawn.art.width, drawn.art.height);
+      ctx.drawImage(drawn.lit, (drawn.box[0] + dx) * toScreen, (drawn.box[1] + dy) * toScreen, drawn.art.width * toScreen, drawn.art.height * toScreen);
+    }
+  }
+
+  // 9. Rain and snow fall in front of it all.
+  if (weather.wet > 0) {
+    ctx.strokeStyle = `rgba(205,220,240,${0.32 + 0.2 * flash})`;
+    ctx.lineWidth = 0.6;
+    ctx.beginPath();
+    for (let i = 0; i < 150 * weather.wet; i++) {
+      const x = (chance(i, 1) * (W + 60) - 30 - wall * 40) % (W + 60);
+      const y = (chance(i, 2) * H + wall * (520 + chance(i, 3) * 240)) % H;
+      const px = ((x % (W + 60)) + W + 60) % (W + 60) - 30;
+      ctx.moveTo(px, y);
+      ctx.lineTo(px - 2.5, y + 11);
+    }
+    ctx.stroke();
+  }
+  if (weather.snow > 0) {
+    ctx.fillStyle = "rgba(255,255,255,0.9)";
+    for (let i = 0; i < 130; i++) {
+      const y = (chance(i, 2) * H + wall * (22 + chance(i, 3) * 26)) % H;
+      const x = (chance(i, 1) * W + Math.sin(wall * 0.8 + i) * 9 + wall * 6) % W;
+      ctx.beginPath();
+      ctx.arc(x, y, 0.6 + chance(i, 4) * 1.1, 0, 6.3);
+      ctx.fill();
+    }
+  }
+
+  drawPanel(ctx, minutes, kinds, shown);
+  document.getElementById("state").textContent =
+    `sun ${sun.toFixed(1)}°, city lights ${Math.round(now.lights * 100)}%, string lights ${now.strings > 0.5 ? "on" : "off"}, traffic ${Math.round(out * 100)}%, showing ${shown === 0 ? "today" : "day +" + shown} (${kinds[shown]}), pet ${pet ? pet.pose : "none"}`;
+}
+
+const time = document.getElementById("time");
+const moon = document.getElementById("moon");
+let playing = false;
+let minutes = Number(params.get("t") || time.value);
+time.value = minutes;
+if (params.has("weather")) document.getElementById("weather").value = params.get("weather");
+if (params.has("moon")) moon.value = params.get("moon");
+if (params.has("pet")) document.getElementById("pet").value = params.get("pet");
+if (params.has("temp")) document.getElementById("temp").value = params.get("temp");
+if (params.has("unread")) document.getElementById("unread").value = params.get("unread");
+if (params.has("small")) document.getElementById("big").checked = false;
+const wallNow = () => (params.has("freeze") ? Number(params.get("freeze")) : performance.now() / 1000);
+let last = performance.now();
+document.getElementById("play").onclick = (event) => { playing = !playing; event.target.textContent = playing ? "Pause" : "Play"; };
+document.getElementById("train").onclick = () => { trainOffset = wallNow(); };
+document.getElementById("big").onchange = resize;
+document.getElementById("view").value = view;
+document.getElementById("view").onchange = (event) => { params.set("view", event.target.value); location.search = params.toString(); };
+time.oninput = () => { minutes = Number(time.value); };
+screen.onclick = (event) => {
+  const x = (event.offsetX / screen.clientWidth) * W;
+  const y = (event.offsetY / screen.clientHeight) * H;
+  if (y < STRIP.y || y > STRIP.y + STRIP.h) return;
+  tapped = Math.max(0, Math.min(6, Math.round(((x - STRIP.x - 22) / (STRIP.w - 44)) * 6)));
+  tappedAt = wallNow();
+};
+if (params.has("day")) { tapped = Number(params.get("day")); tappedAt = wallNow(); }
+resize();
+
+function tick(stamp) {
+  const passed = (stamp - last) / 1000;
+  last = stamp;
+  if (playing) {
+    minutes = (minutes + (passed * Number(document.getElementById("speed").value)) / 60) % 1440;
+    time.value = Math.floor(minutes);
+  }
+  document.getElementById("clock").textContent = `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(Math.floor(minutes % 60)).padStart(2, "0")}`;
+  document.getElementById("tempValue").textContent = document.getElementById("temp").value + "°";
+  document.getElementById("unreadValue").textContent = document.getElementById("unread").value;
+  document.getElementById("moonValue").textContent = ["new", "waxing", "full", "waning"][Math.floor(((Number(moon.value) + 12.5) % 100) / 25)];
+  draw(minutes, Number(moon.value) / 100, wallNow());
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>

@@ -59,16 +59,19 @@ The time is 64-point bold at 120 points down, and the date ("Friday, December 18
 
 A wallpaper is a `UIView` that adopts `KapsWallpaperView` and fills the screen behind the clock. `-setRunning:` turns it on and off with the clock, so it runs while Kaps is in front and unlocked, including while System or a slot page covers Home, and stops when the iPod locks or Kaps leaves the front.
 
-`lib/kaps/wallpapers.c` lists each wallpaper's id, title and the services it reads. The app reads the ids and titles; the service list is there for people and tests, and nothing in the app reads it. `+viewForId:frame:services:` in `app/KapsWallpapers.m` picks the class for each id and fetches the services that class needs. The choice is saved in Kaps's preferences under the id, and an unknown or missing id falls back to the first entry, Still. Choosing a wallpaper posts `KapsWallpaperDidChangeNotification`, and Home swaps the view.
+`lib/kaps/wallpapers.c` lists each wallpaper's id, title and the services it reads, its own settings (each a key, a title and a short list of choices, the first being the default) and whether it draws the clock itself. The app reads the ids, titles, settings and the clock flag; the service list is there for people and tests, and nothing in the app reads it. `+viewForId:frame:services:` in `app/KapsWallpapers.m` picks the class for each id and fetches the services that class needs. The choice is saved in Kaps's preferences under the id, and an unknown or missing id falls back to the first entry, Still. Choosing a wallpaper posts `KapsWallpaperDidChangeNotification`, and Home swaps the view. When the wallpaper draws the clock itself, Home hides its own time and date.
 
-Two wallpapers ship:
+A wallpaper with settings gets its own page in System → Wallpapers, where it is chosen and each setting is changed. Each choice is saved per wallpaper under `wallpaper.<id>.<key>`, an unknown saved choice falls back to the setting's default, and a change posts `KapsWallpaperSettingsDidChangeNotification` so the running wallpaper can follow it at once.
+
+Three wallpapers ship:
 
 - **Still** (`still`) shows `Wallpaper.png` from the app bundle.
 - **Weather (text)** (`weather-text`) shows the weather service's data as plain lines below the clock, over a darkened Still image: the city and its local time, the current temperature and condition, and a line for today and each following day the forecast holds. It redraws on each service change and each minute. With no city it reads "Set a city in System → Settings → Weather.", with a city but no data yet "Waiting for the first forecast.", and with data over 3 hours old it adds when it was last updated. If the weather service is missing, Still shows instead.
+- **City** (`city`) is a city seen from a balcony, lit for the real time and weather, drawn with OpenGL ES 1.1. It draws its own clock and has two settings: the pet on the balcony and the billboards. [The city wallpaper](city-wallpaper.md) has its design.
 
 ## Data
 
-The wallpaper choice is the only saved state, in Kaps's `NSUserDefaults`. Slots aren't saved; they start as `empty` at each launch.
+The wallpaper choice and each wallpaper's own settings are the only saved state, in Kaps's `NSUserDefaults`. Slots aren't saved; they start as `empty` at each launch.
 
 ## Decisions
 

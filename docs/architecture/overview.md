@@ -50,7 +50,10 @@ flowchart TB
 | `tools/net/` | Node tests that run the Mac's `kaps-fetch` against local TLS servers |
 | `tools/toolchain/` | Node tests for the build output and the Makefile |
 | `tools/privacy-scan/` | The privacy scan |
-| `Makefile` | `doctor`, `sdk`, `toolchain`, `vendor`, `build`, `test`, `install`, `uninstall`, `screenshot` and `clean` |
+| `tools/wallpaper/` | The city wallpaper's tools for the Mac: the plate builder, the line-up step, the scene rules and the moving preview ([The city wallpaper](city-wallpaper.md)) |
+| `app/wallpapers/` | Each wallpaper's own pictures, copied into the app as they are |
+| `assets/` | The owner's pictures the city wallpaper is made from |
+| `Makefile` | `doctor`, `sdk`, `toolchain`, `vendor`, `build`, `test`, `install`, `reload`, `uninstall`, `screenshot` and `clean` |
 | `build/`, `build/dev/` | Build output. `make DEV=1` builds into `build/dev/` with developer aids such as the screenshot listener; everyday builds go to `build/` without them |
 | `tools/sdk/`, `tools/Legacy-iOS-Kit*/` | Apple's SDK, the built linker and the jailbreak tool. They stay on the owner's machine: git ignores them and the privacy scan refuses to let them be committed |
 | `tools/vendor/` | Mbed TLS and the CA bundle, fetched by `make vendor` at pinned versions and checksums. Ignored and refused like `tools/sdk/` |

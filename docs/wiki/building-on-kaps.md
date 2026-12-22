@@ -66,13 +66,27 @@ Watch for four things:
 
 ## Add a wallpaper
 
-1. **Register it** in `lib/kaps/wallpapers.c`: an id, a title, and the ids of the services it reads. The service list documents the wallpaper and its tests; the app doesn't read it. The first entry is the default. Add a line to `lib/kaps/tests/wallpapers_test.c`.
+1. **Register it** in `lib/kaps/wallpapers.c`: an id, a title, the ids of the services it reads, its settings if it has any (each a key, a title and a short list of choices, the first being the default), and whether it draws the clock itself. The service list documents the wallpaper and its tests; the app doesn't read it. The first entry is the default wallpaper. Add lines to `lib/kaps/tests/wallpapers_test.c`. Read a setting with `+[KapsWallpapers choiceFor:ofWallpaper:]` and listen for `KapsWallpaperSettingsDidChangeNotification`.
 2. **Put its logic in C.** Whatever it shows that can be worked out without UIKit (lines of text, positions, which picture for which weather) goes in a `lib/kaps/` module with a test. `forecast_text.c` is the example.
 3. **Write the view** in `app/`: a `UIView` that adopts `KapsWallpaperView` (`app/KapsWallpapers.h`). It fills the whole screen. Home's clock and date sit on top of it in the band from 120 to 230 points down, so keep that area plain. `-setRunning:` turns it on and off with the clock: start timers and animations on `YES`, stop them on `NO`.
 4. **Hook it up** in `+viewForId:frame:services:` in `app/KapsWallpapers.m`, which picks the class for each id and fetches the services the view needs from `services`. Fall back to Still if a service is missing, as Weather (text) does.
 5. **Try it**: `make install DEV=1`, pick it in System → Wallpapers, and `make screenshot` to see Home.
 
 It appears in System → Wallpapers by itself.
+
+## Rebuild the city wallpaper's pictures
+
+The city wallpaper's layers are built on the Mac from the owner's pictures in `assets/` and their edited versions, which live outside the repository. It needs Blender. [The city wallpaper](../architecture/city-wallpaper.md) has the design.
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python tools/wallpaper/city/build_plates.py -- --name portrait --device app/wallpapers/city
+```
+
+To watch a view move through a day and its weather, start the preview and open the address it prints:
+
+```bash
+node tools/wallpaper/city/sim/serve.mjs
+```
 
 ## Add a core service
 

@@ -75,7 +75,7 @@ HOST_CFLAGS := -Wall -Werror -Ilib/kaps $(DEFINES) $(MBED_FLAGS)
 
 LIB_MODULES := version redirect nav slots clock power brightness \
                buf json url neterr http tls https config services \
-               weather_codes weather openmeteo forecast_text wallpapers
+               weather_codes weather openmeteo forecast_text wallpapers city_scene
 LIB_SRC     := $(patsubst %,lib/kaps/%.c,$(LIB_MODULES))
 HOST_TESTS  := $(patsubst %,$(BUILD)/host/%_test,$(LIB_MODULES))
 
@@ -95,7 +95,10 @@ APP_SRC   := app/main.m app/KapsAppDelegate.m app/KapsShellController.m app/Kaps
              app/KapsSettingsController.m app/KapsPowerController.m app/KapsPower.m \
              app/KapsLightSensor.m app/KapsScreenshot.m app/KapsServices.m app/KapsHTTPS.m \
              app/KapsNetworkService.m app/KapsNetworkController.m app/KapsWeatherService.m \
-             app/KapsWeatherController.m app/KapsWallpapers.m $(LIB_SRC)
+             app/KapsWeatherController.m app/KapsWallpapers.m app/KapsCityWallpaper.m $(LIB_SRC)
+# Each wallpaper's own pictures, copied into the app as they are.
+WALLPAPER_FILES := $(shell find app/wallpapers -type f 2>/dev/null)
+APP_WALLPAPERS  := $(patsubst app/%,$(APP)/%,$(WALLPAPER_FILES))
 FETCH_SRC := tools/kaps-fetch/kaps-fetch.c $(LIB_SRC)
 TWEAK_SRC := tweak/KapsTweak.m lib/kaps/redirect.c
 APP_OBJ   := $(patsubst %,$(OBJ)/ios/%.o,$(APP_SRC))
@@ -103,10 +106,10 @@ TWEAK_OBJ := $(patsubst %,$(OBJ)/ios/%.o,$(TWEAK_SRC))
 NOTIFY_OBJ := $(OBJ)/ios/tools/kaps-notify/kaps-notify.c.o
 FETCH_OBJ  := $(patsubst %,$(OBJ)/ios/%.o,$(FETCH_SRC))
 
-.PHONY: build doctor sdk toolchain vendor test install uninstall screenshot clean dev-marker
+.PHONY: build doctor sdk toolchain vendor test install reload uninstall screenshot clean dev-marker
 .DEFAULT_GOAL := build
 
-build: vendor doctor $(APP)/Kaps dev-marker $(APP)/Info.plist $(APP)/Wallpaper.png $(APP)/cacert.pem $(TWEAK) $(FILTER) \
+build: vendor doctor $(APP)/Kaps dev-marker $(APP)/Info.plist $(APP)/Wallpaper.png $(APP_WALLPAPERS) $(APP)/cacert.pem $(TWEAK) $(FILTER) \
        $(NOTIFY) $(FETCH)
 
 # --- iPod (armv6) -------------------------------------------------------
@@ -127,9 +130,13 @@ $(OBJ)/ios/mbedtls/%.o: $(MBEDTLS)/% $(MBED_LIST)
 $(APP)/Kaps: $(APP_OBJ) $(MBED_IOS_OBJ)
 	mkdir -p $(dir $@)
 	$(IOS_LD) $(IOS_LDFLAGS) $(SDK)/usr/lib/crt1.o $^ -lSystem -lgcc_s.1 -lobjc \
-	  -framework Foundation -framework UIKit -framework CoreGraphics -o $@
+	  -framework Foundation -framework UIKit -framework CoreGraphics -framework QuartzCore -framework OpenGLES -o $@
 	$(LDID) -S $@
 	echo "built   $@"
+
+$(APP)/wallpapers/%: app/wallpapers/%
+	mkdir -p $(dir $@)
+	cp $< $@
 
 $(APP)/Info.plist: app/Info.plist Makefile
 	mkdir -p $(dir $@)
@@ -253,6 +260,19 @@ install: build
 	  ln -sfn $(TWEAK_DIR)/KapsTweak.plist $(SUBSTRATE_DIR)/KapsTweak.plist && \
 	  su mobile -c uicache && sbreload'
 	echo "installed Kaps $(VERSION) on $(IPOD); SpringBoard restarted"
+
+# Puts a new build of the app on the iPod and brings it back to the front
+# without restarting SpringBoard, so the iPod stays unlocked. It needs a
+# developer tweak already installed (make install DEV=1), which listens for
+# dev.kaps.open. Use make install when the tweak or Info.plist changed.
+reload: build
+	ssh $(IPOD) 'test -f /var/kaps/Kaps.app/DevTools' || \
+	  { echo "Kaps on the iPod is not a developer build: run make install DEV=1 first"; exit 1; }
+	ssh $(IPOD) 'killall Kaps 2>/dev/null; rm -rf $(APP_DIR)'
+	scp -O -q -r $(APP) $(IPOD):$(dir $(APP_DIR))
+	scp -O -q $(NOTIFY) $(IPOD):/var/kaps/bin/
+	ssh $(IPOD) '/var/kaps/bin/kaps-notify dev.kaps.open'
+	echo "reloaded Kaps $(VERSION) on $(IPOD)"
 
 # Asks Kaps (which must be in front, from make install DEV=1) for a screenshot
 # and copies it to build/. The picture stays out of the USB-shared Media folder.

@@ -40,6 +40,7 @@ BOOL KapsUses24HourClock(void) {
     dateLabel = [clock_label(CGRectMake(10, 200, width - 20, 30), [UIFont systemFontOfSize:20]) retain];
     [self addSubview:timeLabel];
     [self addSubview:dateLabel];
+    timeLabel.hidden = dateLabel.hidden = [KapsWallpapers currentDrawsClock];
 
     NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
     [center addObserver:self selector:@selector(tick) name:UIApplicationSignificantTimeChangeNotification object:nil];
@@ -71,6 +72,8 @@ BOOL KapsUses24HourClock(void) {
   [wallpaper release];
   wallpaper = [next retain];
   [wallpaper setRunning:running];
+  /* A wallpaper that shows the time itself takes the clock's place. */
+  timeLabel.hidden = dateLabel.hidden = [KapsWallpapers currentDrawsClock];
 }
 
 - (void)setClockRunning:(BOOL)value {
