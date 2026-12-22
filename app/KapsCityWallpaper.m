@@ -15,6 +15,7 @@
 #include <time.h>
 
 #include "city_scene.h"
+#include "forecast_text.h"
 #include "json.h"
 #include "weather.h"
 
@@ -55,6 +56,7 @@ typedef struct {
   kaps_json *json;    /* kept for the pets' places, read when the pet changes */
   /* Where the strip and the clock sit in this view. */
   GLfloat strip_w, strip_h, bar_x, bar_y, bar_w, bar_h, clock_size, clock_tall, clock_base;
+  GLfloat head_x; /* where the city's name and the conditions line start: clear of the pet's cushion */
   GLfloat width, height, skyline, vanish_x, vanish_y;
   kaps_city_times times;
   city_texture colour, lights, strings, front, road, rain, snow, movers, clouds, pet, sky;
@@ -84,6 +86,8 @@ typedef struct {
   city_texture clock;
   GLfloat clock_w, clock_h;
   city_texture strip;
+  city_texture ticker; /* the conditions line, drawn once and scrolled */
+  GLfloat ticker_w, ticker_h;
 } city_scene;
 
 static city_scene scenes[2] = {{.folder = "portrait"}, {.folder = "landscape"}};
@@ -226,7 +230,16 @@ static BOOL load_description(void) {
   scene->bar_x = 12;
   scene->bar_w = scene->width - 24;
   scene->bar_h = wide ? 32 : 40;
-  scene->bar_y = 26;
+  scene->bar_y = 40; /* room above the bar for the city's name and, under it, the conditions line */
+  /* Both start to the right of the cushion, so they never sit on the pet. */
+  GLfloat cushion_right = 0;
+  const kaps_json *pets = kaps_json_get(root, "pets");
+  static const char *const names[] = {"cat", "beagle"};
+  for (int i = 0; i < 2; i++) {
+    const city_rect box = read_box(kaps_json_get(kaps_json_get(kaps_json_get(pets, names[i]), "sleep"), "box"));
+    if (box.x + box.w > cushion_right) cushion_right = box.x + box.w;
+  }
+  scene->head_x = fmaxf(scene->bar_x + 10, cushion_right + 10);
   scene->strip_w = scene->width;
   scene->strip_h = scene->bar_y + scene->bar_h + 4;
   /* The clock is big and stands high: the tallest towers cross only its foot. */
@@ -769,23 +782,32 @@ static void make_strip(const kaps_city_weather_kind kinds[STRIP_DAYS], int days,
     CGContextSaveGState(c);
     CGContextSetShadowWithColor(c, CGSizeMake(0, 1), 3, [UIColor colorWithWhite:0 alpha:0.6f].CGColor);
     [[UIColor colorWithWhite:1 alpha:0.96f] set];
-    [city drawAtPoint:CGPointMake(scene->bar_x + 10, 6) withFont:[UIFont boldSystemFontOfSize:12]];
+    [city drawAtPoint:CGPointMake(scene->head_x, 0) withFont:[UIFont boldSystemFontOfSize:17]];
     CGContextRestoreGState(c);
   }
-  /* The bar: a dark tint under a milky one, so white icons read over anything, with a bright rim. */
+  /* The bar: smoked glass, dark enough that white icons read over a sunlit street, with a
+   * gloss across its upper half and a bright rim. */
   round_rect(c, scene->bar_x, scene->bar_y, scene->bar_w, scene->bar_h, scene->bar_h / 2);
-  CGContextSetRGBFillColor(c, 0.08f, 0.10f, 0.18f, 0.26f);
+  CGContextSetRGBFillColor(c, 0.05f, 0.07f, 0.14f, 0.62f);
   CGContextFillPath(c);
+  CGContextSaveGState(c);
   round_rect(c, scene->bar_x, scene->bar_y, scene->bar_w, scene->bar_h, scene->bar_h / 2);
-  CGContextSetRGBFillColor(c, 1, 1, 1, 0.20f);
-  CGContextFillPath(c);
+  CGContextClip(c);
+  CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+  const CGFloat gloss[] = {1, 1, 1, 0.18f, 1, 1, 1, 0.04f, 1, 1, 1, 0.0f};
+  const CGFloat stops[] = {0, 0.48f, 0.52f};
+  CGGradientRef shine = CGGradientCreateWithColorComponents(space, gloss, stops, 3);
+  CGContextDrawLinearGradient(c, shine, CGPointMake(0, scene->bar_y), CGPointMake(0, scene->bar_y + scene->bar_h), 0);
+  CGGradientRelease(shine);
+  CGColorSpaceRelease(space);
+  CGContextRestoreGState(c);
   round_rect(c, scene->bar_x + 0.5f, scene->bar_y + 0.5f, scene->bar_w - 1, scene->bar_h - 1, scene->bar_h / 2 - 0.5f);
-  CGContextSetRGBStrokeColor(c, 1, 1, 1, 0.55f);
+  CGContextSetRGBStrokeColor(c, 1, 1, 1, 0.60f);
   CGContextSetLineWidth(c, 0.8f);
   CGContextStrokePath(c);
   /* The pill on the day being shown. */
   round_rect(c, slot_x(shown) - 19, scene->bar_y + 5, 38, scene->bar_h - 10, (scene->bar_h - 10) / 2);
-  CGContextSetRGBFillColor(c, 1, 1, 1, 0.32f);
+  CGContextSetRGBFillColor(c, 1, 1, 1, 0.26f);
   CGContextFillPath(c);
   round_rect(c, slot_x(shown) - 18.5f, scene->bar_y + 5.5f, 37, scene->bar_h - 11, (scene->bar_h - 11) / 2);
   CGContextSetRGBStrokeColor(c, 1, 1, 1, 0.75f);
@@ -799,9 +821,10 @@ static void make_strip(const kaps_city_weather_kind kinds[STRIP_DAYS], int days,
   CGContextSetRGBStrokeColor(c, 1, 1, 1, 0.22f);
   CGContextSetLineWidth(c, 0.7f);
   CGContextStrokePath(c);
-  CGContextSetRGBStrokeColor(c, 1, 1, 1, 0.96f);
-  CGContextSetRGBFillColor(c, 1, 1, 1, 0.96f);
-  CGContextSetLineWidth(c, 1.3f);
+  CGContextSetRGBStrokeColor(c, 1, 1, 1, 1);
+  CGContextSetRGBFillColor(c, 1, 1, 1, 1);
+  CGContextSetLineWidth(c, 1.5f);
+  CGContextSetShadowWithColor(c, CGSizeMake(0, 1), 1.5f, [UIColor colorWithWhite:0 alpha:0.55f].CGColor);
   CGContextSetLineCap(c, kCGLineCapRound);
   CGContextSetLineJoin(c, kCGLineJoinRound);
   for (int day = 0; day < days; day++) icon(c, kinds[day], slot_x(day), scene->bar_y + scene->bar_h / 2);
@@ -809,6 +832,37 @@ static void make_strip(const kaps_city_weather_kind kinds[STRIP_DAYS], int days,
   CGContextRelease(c);
   make_texture(pixels, (size_t)scene->strip_w, (size_t)scene->strip_h, AS_CUTOUT, NO, &scene->strip);
   free(pixels);
+}
+
+/* The conditions line as a picture: one row of white text with a soft shadow, as wide as the text. */
+static void make_ticker(NSString *line) {
+  uint8_t *pixels;
+  CGContextRef c = make_bitmap(&pixels);
+  if (c == NULL) return;
+  UIFont *font = [UIFont systemFontOfSize:12];
+  const CGSize size = [line sizeWithFont:font];
+  scene->ticker_w = fminf(SHEET, ceilf(size.width) + 4);
+  scene->ticker_h = ceilf(size.height) + 3;
+  CGContextTranslateCTM(c, 0, SHEET);
+  CGContextScaleCTM(c, 1, -1);
+  UIGraphicsPushContext(c);
+  CGContextSetShadowWithColor(c, CGSizeMake(0, 1), 2.5f, [UIColor colorWithWhite:0 alpha:0.75f].CGColor);
+  [[UIColor colorWithWhite:1 alpha:0.97f] set];
+  [line drawAtPoint:CGPointMake(2, 0) withFont:font];
+  UIGraphicsPopContext();
+  CGContextRelease(c);
+  if (scene->ticker.name != 0) glDeleteTextures(1, &scene->ticker.name);
+  make_texture(pixels, (size_t)scene->ticker_w, (size_t)scene->ticker_h, AS_CUTOUT, NO, &scene->ticker);
+  free(pixels);
+}
+
+/* The ticker's picture with its left edge at `x`, showing only what falls between `from` and `to`. */
+static void draw_ticker_at(GLfloat x, GLfloat y, GLfloat from, GLfloat to) {
+  const GLfloat left = fmaxf(x, from), right = fminf(x + scene->ticker_w, to);
+  if (right <= left) return;
+  const city_rect on = {left - x, 0, right - left, scene->ticker_h};
+  const city_rect at = {left, y, right - left, scene->ticker_h};
+  draw_sprite(&scene->ticker, on, at);
 }
 
 @interface KapsCityWallpaperView ()
@@ -891,6 +945,7 @@ static void make_strip(const kaps_city_weather_kind kinds[STRIP_DAYS], int days,
   turn = now;
   shownMinute = -1;
   stripState = 0;
+  tickerState = 0;
   scene->pet_name[0] = '\0';
   [self readSettings];
 }
@@ -1317,6 +1372,26 @@ static void make_strip(const kaps_city_weather_kind kinds[STRIP_DAYS], int days,
   const city_rect strip_on = {0, 0, scene->strip_w, scene->strip_h};
   const city_rect strip_at = {0, scene->height - (scene->width > scene->height ? 8 : 20) - scene->bar_h - scene->bar_y, scene->strip_w, scene->strip_h};
   draw_sprite(&scene->strip, strip_on, strip_at);
+
+  /* 13. Under the city's name, what it is like out now: a line that scrolls when it is longer than its box. */
+  static double worded = -100; /* the words are put together every few seconds, not every frame */
+  if (tickerState == 0 || scene->ticker.name == 0 || wall - worded >= 5 || wall < worded) {
+    worded = wall;
+    kaps_buf line;
+    kaps_buf_init(&line);
+    NSString *words = kaps_conditions_text(forecast, today, weather.units, &line) == 0 ? [NSString stringWithUTF8String:kaps_buf_cstr(&line)] : nil;
+    kaps_buf_free(&line);
+    const unsigned int said = [words length] > 0 ? (unsigned int)[words hash] | 1u : 0;
+    if (said != 0 && (said != tickerState || scene->ticker.name == 0)) make_ticker(words);
+    tickerState = said;
+  }
+  if (tickerState != 0 && scene->ticker.name != 0) {
+    const GLfloat from = scene->head_x, to = scene->bar_x + scene->bar_w - 8, y = strip_at.y + 22;
+    const GLfloat gap = 36;
+    const GLfloat moved = (GLfloat)kaps_city_marquee(wall, scene->ticker_w, to - from, gap, 22);
+    draw_ticker_at(from - moved, y, from, to);
+    if (scene->ticker_w > to - from) draw_ticker_at(from - moved + scene->ticker_w + gap, y, from, to);
+  }
 
   glBindRenderbufferOES(GL_RENDERBUFFER_OES, colorbuffer);
   [context presentRenderbuffer:GL_RENDERBUFFER_OES];

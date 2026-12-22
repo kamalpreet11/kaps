@@ -350,17 +350,44 @@ function drawClock(ctx, minutes) {
 }
 
 function drawPanel(ctx, minutes, kinds, shown) {
-  // The city's name sits on top of the strip.
-  ctx.font = '500 12px "Helvetica Neue", sans-serif';
+  // The city's name sits on top of the strip, to the right of the cushion so it never covers the pet.
+  const cushion = Math.max(0, ...Object.values(pets).map((pet) => (pet.sleep ? pet.sleep.box[2] * toScreen : 0)));
+  const headX = Math.max(STRIP.x + 10, cushion + 10);
+  ctx.font = 'bold 17px "Helvetica Neue", sans-serif';
   ctx.textAlign = "left";
-  ctx.shadowColor = "rgba(0,0,0,0.55)";
+  ctx.shadowColor = "rgba(0,0,0,0.6)";
   ctx.shadowBlur = 3;
-  ctx.fillStyle = "rgba(255,255,255,0.95)";
-  ctx.fillText(city, STRIP.x + 10, STRIP.y - 7);
+  ctx.fillStyle = "rgba(255,255,255,0.96)";
+  ctx.fillText(city, headX, STRIP.y - 23);
+  // Under it, what it is like out now: a line that scrolls when it is longer than its box.
+  const names = { clear: "Clear", partly: "Partly cloudy", cloudy: "Overcast", fog: "Fog", rain: "Rain", storm: "Thunderstorm", snow: "Snow" };
+  const warmth = Number(document.getElementById("temp").value);
+  const line = `${names[kinds[0]]} \u00b7 ${warmth}\u00b0C \u00b7 Feels ${warmth - 3}\u00b0 \u00b7 Wind 12 km/h \u00b7 Humidity 64% \u00b7 High ${warmth + 4}\u00b0 \u00b7 Low ${warmth - 5}\u00b0`;
+  ctx.font = '12px "Helvetica Neue", sans-serif';
+  const wide = ctx.measureText(line).width;
+  const from = headX, to = STRIP.x + STRIP.w - 8, gap = 36;
+  const moved = scene.marquee(wallNow(), wide, to - from, gap, 22);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(from, STRIP.y - 20, to - from, 18);
+  ctx.clip();
+  ctx.fillText(line, from - moved, STRIP.y - 6);
+  if (wide > to - from) ctx.fillText(line, from - moved + wide + gap, STRIP.y - 6);
+  ctx.restore();
   ctx.shadowBlur = 0;
 
-  // The forecast strip: a bar of glass, a brighter pill on the day being shown.
+  // The forecast strip: a bar of smoked glass, dark enough that white icons read over a sunlit street,
+  // with a gloss across its upper half and a brighter pill on the day being shown.
   glass(ctx, STRIP, (g) => { pill(g, STRIP.x, STRIP.y, STRIP.w, STRIP.h, STRIP.h / 2); g.fillStyle = "#fff"; g.fill(); });
+  pill(ctx, STRIP.x, STRIP.y, STRIP.w, STRIP.h, STRIP.h / 2);
+  ctx.fillStyle = "rgba(13,18,36,0.62)";
+  ctx.fill();
+  const gloss = ctx.createLinearGradient(0, STRIP.y, 0, STRIP.y + STRIP.h);
+  gloss.addColorStop(0, "rgba(255,255,255,0.18)");
+  gloss.addColorStop(0.48, "rgba(255,255,255,0.04)");
+  gloss.addColorStop(0.52, "rgba(255,255,255,0)");
+  ctx.fillStyle = gloss;
+  ctx.fill();
   const rim = ctx.createLinearGradient(0, STRIP.y, 0, STRIP.y + STRIP.h);
   rim.addColorStop(0, "rgba(255,255,255,0.65)");
   rim.addColorStop(0.5, "rgba(255,255,255,0.12)");

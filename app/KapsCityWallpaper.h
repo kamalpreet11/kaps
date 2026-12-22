@@ -28,6 +28,7 @@
   int tappedDay;            /* the forecast day tapped on the strip, -1 for none */
   CFAbsoluteTime tappedAt;
   unsigned int stripState;  /* what the strip's picture was last drawn for */
+  unsigned int tickerState; /* what the conditions line was last drawn for */
   int devTap;               /* developer builds: the last stand-in tap seen */
   BOOL measured;
   CFAbsoluteTime measureStart;

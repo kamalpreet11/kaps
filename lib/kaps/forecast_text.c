@@ -56,3 +56,43 @@ int kaps_forecast_text(const kaps_forecast_text_input *in, long now, kaps_buf *o
   }
   return out->failed ? -1 : 0;
 }
+
+#define DOT " \xc2\xb7 "
+#define DEGREE "\xc2\xb0"
+
+int kaps_conditions_text(const kaps_forecast *forecast, const kaps_om_day *today, kaps_units units, kaps_buf *out) {
+  if (forecast == NULL) return out->failed ? -1 : 0;
+  const kaps_om_current *now = &forecast->current;
+  kaps_buf_puts(out, kaps_weather_code_text(now->weather_code));
+  if (kaps_om_has(now->temperature)) {
+    kaps_buf_puts(out, DOT);
+    put_degrees(out, now->temperature, units);
+    kaps_buf_puts(out, kaps_weather_temperature_unit(units));
+  }
+  if (kaps_om_has(now->apparent_temperature)) {
+    kaps_buf_puts(out, DOT "Feels ");
+    put_degrees(out, now->apparent_temperature, units);
+    kaps_buf_puts(out, DEGREE);
+  }
+  if (kaps_om_has(now->wind_speed)) {
+    kaps_buf_printf(out, DOT "Wind %ld %s", lround(kaps_weather_speed(now->wind_speed, units)), kaps_weather_speed_unit(units));
+  }
+  if (kaps_om_has(now->humidity)) kaps_buf_printf(out, DOT "Humidity %ld%%", lround(now->humidity));
+  if (today != NULL) {
+    if (kaps_om_has(today->temperature_max)) {
+      kaps_buf_puts(out, DOT "High ");
+      put_degrees(out, today->temperature_max, units);
+      kaps_buf_puts(out, DEGREE);
+    }
+    if (kaps_om_has(today->temperature_min)) {
+      kaps_buf_puts(out, DOT "Low ");
+      put_degrees(out, today->temperature_min, units);
+      kaps_buf_puts(out, DEGREE);
+    }
+    /* Worth saying only when it is a real chance. */
+    if (kaps_om_has(today->precipitation_probability_max) && today->precipitation_probability_max >= 20) {
+      kaps_buf_printf(out, DOT "Rain or snow %ld%%", lround(today->precipitation_probability_max));
+    }
+  }
+  return out->failed ? -1 : 0;
+}

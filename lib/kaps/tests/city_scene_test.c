@@ -271,5 +271,24 @@ int main(void) {
   expect_str("a few unread show their count", text, "4");
   kaps_city_panel_text(KAPS_CITY_SHOWS_UNREAD, 23, text, sizeof text);
   expect_str("many show 9+", text, "9+");
+  /* A line too long for its box scrolls round and round; one that fits stays put. */
+  expect_near("a line that fits does not move", kaps_city_marquee(100, 80, 120, 40, 24), 0, 0);
+  expect_near("nor one exactly as wide as its box", kaps_city_marquee(100, 120, 120, 40, 24), 0, 0);
+  expect_near("a long line starts at its beginning", kaps_city_marquee(0, 300, 120, 40, 24), 0, 0);
+  expect_near("and moves left at a steady speed", kaps_city_marquee(2, 300, 120, 40, 24), 48, 1e-9);
+  expect_near("coming round after its own length and a gap", kaps_city_marquee(340.0 / 24 + 1, 300, 120, 40, 24), 24, 1e-9);
+  int in_range = 1, steady_scroll = 1;
+  double was_at = kaps_city_marquee(0, 300, 120, 40, 24);
+  for (double t = 0.05; t < 60; t += 0.05) {
+    double at = kaps_city_marquee(t, 300, 120, 40, 24);
+    if (at < 0 || at >= 340) in_range = 0;
+    double moved = fmod(at - was_at + 340, 340);
+    if (fabs(moved - 1.2) > 1e-6) steady_scroll = 0;
+    was_at = at;
+  }
+  expect_true("it never leaves its loop", in_range);
+  expect_true("and never jumps: each moment moves it the same", steady_scroll);
+  expect_near("a time that is not a number shows the start", kaps_city_marquee(NAN, 300, 120, 40, 24), 0, 0);
+
   return check_done();
 }

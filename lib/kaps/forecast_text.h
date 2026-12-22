@@ -18,4 +18,11 @@ typedef struct {
 /* Appends the lines, separated by "\n". Returns 0, or -1 if memory ran out. */
 int kaps_forecast_text(const kaps_forecast_text_input *in, long now, kaps_buf *out);
 
+/* One line of what it is like out now, for the City wallpaper's ticker:
+ * "Clear · 1°C · Feels -2° · Wind 3 km/h · Humidity 91% · High 10° · Low -1°".
+ * `today` is today's forecast, or NULL to leave the day's high and low out. A
+ * value the service did not send is left out, and before the first forecast
+ * the line is empty. Returns 0, or -1 if memory ran out. */
+int kaps_conditions_text(const kaps_forecast *forecast, const kaps_om_day *today, kaps_units units, kaps_buf *out);
+
 #endif
