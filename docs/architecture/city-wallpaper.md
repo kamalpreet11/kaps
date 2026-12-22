@@ -31,9 +31,9 @@ flowchart LR
 | Piece | Responsibility | Code |
 | --- | --- | --- |
 | Line-up | Finds how far an edited picture came back shifted and stretched, from how patches of its outlines match the master's, and redraws it on the master's pixels. Refuses an edit that doesn't fit | `tools/wallpaper/city/register.py` |
-| Plate builder | Turns a view's master and plates into layers: the emptied city with its sky cut out, night lights, string lights, foreground and road masks, rain and snow versions, the movers (train, cars, people) and each pet pose cut out, separate clouds, and the tints of the four times of day read off the owner's pictures | `tools/wallpaper/city/build_plates.py` |
+| Plate builder | Turns a view's master and plates into layers: the emptied city with its sky cut out, night lights, string lights, foreground and road masks, rain and snow versions, the movers (train, cars, people) and each resting pet cut out, separate clouds, and the tints of the four times of day read off the owner's pictures | `tools/wallpaper/city/build_plates.py` |
 | Mix | The lit picture from layers, using only tinted multiplies, adds and alpha, on layers rounded to 8 bits | `tools/wallpaper/city/mix.py` |
-| Scene rules | What the sun, moon, light, string lights, clouds, train, traffic, weather, pet and billboards do at a moment. The same rules and test cases twice | `tools/wallpaper/city/sim/scene.mjs`, `lib/kaps/city_scene.c` |
+| Scene rules | What the sun, moon, light, string lights, clouds, train, traffic, weather and billboards do at a moment. The same rules and test cases twice | `tools/wallpaper/city/sim/scene.mjs`, `lib/kaps/city_scene.c` |
 | Mac preview | A page that draws a view from its layers with the scene rules, for any time, weather, pet and view. Its small server answers only this Mac's browser and serves only the preview's page and the built layers | `tools/wallpaper/city/sim/` |
 | The view on the iPod | Loads a view's layers and sprite sheets as textures and draws the frame below with OpenGL ES 1.1, from the weather service's sunrise, sunset, moon, weather code, temperature and forecast. Draws the clock, the billboards' faces and the strip with Core Graphics into textures. Turns to the landscape view when the iPod is turned | `app/KapsCityWallpaper.m` |
 | Block builder | Blender scripts that build one city block and render it as light layers; the first approach, kept as the proof of the mix | `tools/wallpaper/city/build_look.py`, `scene.py` |
@@ -41,9 +41,9 @@ flowchart LR
 ## Data
 
 - **Masters**: the owner's pictures in `assets/`, 2:3 for portrait and 3:2 for landscape, the same shape as the screen.
-- **Plates**: edits of a master, kept outside the repository (`../kaps-local/wallpaper-city/plates/`), named `<view>-<plate>.jpg`. A view needs `empty`, `skykey`, `empty-night`, `night-strings-off`, `frontkey` and `roadkey`; `empty-rain`, `empty-snow` and the pets' poses are extra.
-- **Layers**: `build/wallpaper/city/<view>/`, with a `manifest.json` that names them, how well each plate fitted, the movers' boxes, the pets' poses, the clouds, the billboards' corners and the four times' tints.
-- **The iPod's copy**: `app/wallpapers/city/<view>/`. Layers at the screen's size (`colour`, `lights`, `rain`, `snow`, the `front` and `road` masks, `strings` cropped to where the bulbs are), sprite sheets (`movers` with the cars and people at twice the screen's scale and the train at three times; `clouds`; `sky` with the sun, its glow and the moon's eight phases; one sheet per pet), and `scene.json`, which says where everything goes: the vanishing point, each mover's place and lane, the train's solid shape, the pets' poses, the clouds' shapes, the billboards' corners and the four times' tints. The build copies it into the app.
+- **Plates**: edits of a master, kept outside the repository (`../kaps-local/wallpaper-city/plates/`), named `<view>-<plate>.jpg`. A view needs `empty`, `skykey`, `empty-night`, `night-strings-off`, `frontkey` and `roadkey`; `empty-rain`, `empty-snow` and `beagle-sleep` (the beagle resting on the cushion) are extra.
+- **Layers**: `build/wallpaper/city/<view>/`, with a `manifest.json` that names them, how well each plate fitted, the movers' boxes, each pet's place, the clouds, the billboards' corners and the four times' tints.
+- **The iPod's copy**: `app/wallpapers/city/<view>/`. Layers at the screen's size (`colour`, `lights`, `rain`, `snow`, the `front` and `road` masks, `strings` cropped to where the bulbs are), sprite sheets (`movers` with the cars and people at twice the screen's scale and the train at three times; `clouds`; `sky` with the sun, its glow and the moon's eight phases; one sheet per pet), and `scene.json`, which says where everything goes: the vanishing point, each mover's place and lane, the train's solid shape, each pet's place, the clouds' shapes, the billboards' corners and the four times' tints. The build copies it into the app.
 - **Settings**: the pet and the billboards, declared in `lib/kaps/wallpapers.c` and saved by the app per wallpaper.
 
 ## How a frame is mixed
@@ -52,7 +52,7 @@ flowchart LR
 2. The clock, in the sky, so the skyline crosses it.
 3. The city: the emptied day picture multiplied by the hour's tint. In rain or snow the wet or white version comes in over it first.
 4. The night picture and the string lights, added by how far on they are.
-5. Billboard panels, cars masked to the road, the train, fog, then the balcony again over all of them, and the pet.
+5. Billboard panels, cars masked to the road, the train, fog, then the balcony again over all of them, and the pet: one still drawing, resting on the cushion.
 6. Rain or snow, then the forecast strip.
 
 On the iPod a tint is a quad's colour and an add is additive blending. Two things need the chip's second texture unit: the wet and snowy pictures borrow the day picture's cut-out, and the city is drawn again through a mask, the `front` mask to put the balcony back over the train and cars, and the `road` mask turned inside out to put trees and poles back over each car.

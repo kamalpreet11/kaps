@@ -1,5 +1,5 @@
 /* The city wallpaper's scene rules: what the sky, the lights, the train, the
- * traffic, the weather, the clouds, the pet and the billboards do at a given
+ * traffic, the weather, the clouds and the billboards do at a given
  * moment. Pure functions, no drawing. The Mac preview runs the same rules in
  * tools/wallpaper/city/sim/scene.mjs, with the same tests. Times of day are
  * minutes after the city's midnight. */
@@ -33,6 +33,11 @@ typedef struct {
 kaps_city_place kaps_city_place_of(double minutes, double rise, double set, const kaps_city_frame *frame, double from, double to);
 kaps_city_place kaps_city_sun_place(double minutes, double sunrise, double sunset, const kaps_city_frame *frame);
 kaps_city_place kaps_city_moon_place(double minutes, double moonrise, double moonset, const kaps_city_frame *frame);
+
+/* Which of `count` pictures of the moon, new moon first, to show for a phase (0 new, 0.5 full).
+ * The phase comes from the weather service: anything out of range wraps, and a value that is
+ * not a number shows a gibbous moon. Returns -1 when there are no pictures. */
+int kaps_city_moon_picture(double phase, int count);
 
 /* --- light --- */
 
@@ -150,38 +155,6 @@ typedef struct {
 #define KAPS_CITY_MAX_CLOUDS 32
 /* Every cloud in the sky, far ones first. Returns how many were written (at most `max`). */
 size_t kaps_city_cloud_field(double seconds, double cover, const kaps_city_frame *frame, int shapes, kaps_city_cloud *out, size_t max);
-
-/* --- the pet --- */
-
-typedef enum {
-  KAPS_CITY_PET_SLEEP,
-  KAPS_CITY_PET_SIT,
-  KAPS_CITY_PET_AWAY,
-  KAPS_CITY_PET_STRETCH,
-  KAPS_CITY_PET_WALK_OUT,
-  KAPS_CITY_PET_WALK_IN
-} kaps_city_pet_pose;
-
-typedef struct {
-  kaps_city_pet_pose pose;
-  double time; /* seconds in this pose */
-} kaps_city_pet;
-
-#define KAPS_CITY_PET_STRETCH_SECONDS 2.2
-#define KAPS_CITY_PET_WALK_SECONDS 5.0
-#define KAPS_CITY_PET_SETTLE_SECONDS 3.0
-
-/* What the pet's routine asks for now: sleep, sit or away. In rain or snow it stays in. */
-kaps_city_pet_pose kaps_city_pet_wants(double minutes, const kaps_city_weather *weather);
-/* One step of the pet. It never jumps between being there and being gone. */
-kaps_city_pet kaps_city_pet_step(kaps_city_pet pet, kaps_city_pet_pose wants, double seconds);
-
-typedef struct {
-  double along; /* 0 by the cushion, 1 off the balcony's edge */
-  int step;     /* which of the two walking drawings */
-} kaps_city_pet_walk;
-
-kaps_city_pet_walk kaps_city_pet_walk_of(kaps_city_pet pet);
 
 /* --- the billboards --- */
 

@@ -219,66 +219,6 @@ test("city scene: weather arrives over seconds, never as a cut", () => {
   assert.equal(scene.approach(1, 0, 2, 0.125), 0.75, "drying goes the other way at the same rate");
 });
 
-// --- the cat ---------------------------------------------------------------
-
-const dry = scene.WEATHER.clear;
-
-test("city scene: the cat sleeps at night, watches the sun rise and set, and goes in when it rains or snows", () => {
-  assert.equal(scene.catWants(2 * 60, dry), "sleep");
-  assert.equal(scene.catWants(7 * 60, dry), "sit");
-  assert.equal(scene.catWants(18 * 60 + 30, dry), "sit");
-  assert.equal(scene.catWants(8 * 60 + 30, dry), "away");
-  assert.equal(scene.catWants(11 * 60, dry), "sleep");
-  assert.equal(scene.catWants(11 * 60, scene.WEATHER.rain), "away");
-  assert.equal(scene.catWants(2 * 60, scene.WEATHER.snow), "away");
-});
-
-// Run the cat for `seconds` in small steps and list the poses it passes through.
-function watch(cat, wants, seconds) {
-  const seen = [cat.pose];
-  for (let t = 0; t < seconds; t += 0.1) {
-    cat = scene.catStep(cat, wants, 0.1);
-    if (seen.at(-1) !== cat.pose) seen.push(cat.pose);
-  }
-  return { cat, seen };
-}
-
-test("city scene: a sleeping cat that leaves stretches first and walks off, it never vanishes", () => {
-  const { cat, seen } = watch({ pose: "sleep", time: 100 }, "away", 20);
-  assert.deepEqual(seen, ["sleep", "stretch", "walk-out", "away"]);
-  assert.equal(cat.pose, "away");
-});
-
-test("city scene: a cat that comes back walks in, sits, and only then curls up", () => {
-  const { seen } = watch({ pose: "away", time: 100 }, "sleep", 30);
-  assert.deepEqual(seen, ["away", "walk-in", "sit", "sleep"]);
-  assert.deepEqual(watch({ pose: "away", time: 100 }, "sit", 30).seen, ["away", "walk-in", "sit"]);
-});
-
-test("city scene: a settled cat stays put, and a waking cat stretches before it sits", () => {
-  assert.deepEqual(watch({ pose: "sleep", time: 0 }, "sleep", 60).seen, ["sleep"]);
-  assert.deepEqual(watch({ pose: "sit", time: 0 }, "sit", 60).seen, ["sit"]);
-  assert.deepEqual(watch({ pose: "sleep", time: 50 }, "sit", 20).seen, ["sleep", "stretch", "sit"]);
-});
-
-test("city scene: a walking cat covers its path once, stepping as it goes", () => {
-  let cat = scene.catStep({ pose: "sit", time: 10 }, "away", 0.1);
-  assert.equal(cat.pose, "walk-out");
-  assert.equal(scene.catWalk(cat).along, cat.time / scene.CAT_WALK);
-  assert.equal(scene.catWalk({ pose: "walk-in", time: 0 }).along, 1, "a cat coming back starts from the far end");
-  const steps = new Set();
-  let last = -1;
-  while (cat.pose === "walk-out") {
-    const walk = scene.catWalk(cat);
-    assert.ok(walk.along >= last && walk.along <= 1);
-    last = walk.along;
-    steps.add(walk.step);
-    cat = scene.catStep(cat, "away", 0.1);
-  }
-  assert.deepEqual([...steps].sort(), [0, 1], "two walking drawings alternate");
-  assert.ok(last > 0.95, "it walks the whole way before it is gone");
-});
-
 test("city scene: the temperature billboard is blue when cold and red when hot, with no jumps", () => {
   const cold = scene.temperatureColour(-8);
   const hot = scene.temperatureColour(40);

@@ -212,65 +212,6 @@ export function cloudField(seconds, cover, frame, shapes) {
   return field.sort((a, b) => a.depth - b.depth);
 }
 
-// --- the cat ---------------------------------------------------------------
-
-// The cat's day, in minutes after the city's midnight: asleep through the night,
-// up to watch the sun rise and set, naps in the late morning and afternoon, and
-// indoors for meals. In rain or snow it stays in.
-export const CAT_ROUTINE = [
-  [0, "sleep"],
-  [6 * 60 + 30, "sit"],
-  [8 * 60, "away"],
-  [10 * 60, "sleep"],
-  [13 * 60, "away"],
-  [15 * 60, "sleep"],
-  [18 * 60, "sit"],
-  [19 * 60 + 30, "away"],
-  [20 * 60 + 15, "sit"],
-  [22 * 60, "sleep"],
-];
-
-export function catWants(minutes, weather) {
-  if (weather.wet > 0 || weather.snow > 0) return "away";
-  let wants = CAT_ROUTINE[0][1];
-  for (const [from, what] of CAT_ROUTINE) if (minutes >= from) wants = what;
-  return wants;
-}
-
-export const CAT_STRETCH = 2.2; // seconds
-export const CAT_WALK = 5;
-export const CAT_SETTLE = 3; // how long it sits before curling up
-
-// One step of the cat. It never jumps between being there and being gone: it
-// stretches, walks off, walks back, sits, and only then curls up.
-export function catStep(cat, wants, seconds) {
-  const time = cat.time + seconds;
-  const to = (pose) => ({ pose, time: 0 });
-  switch (cat.pose) {
-    case "stretch":
-      return time < CAT_STRETCH ? { pose: "stretch", time } : to(wants === "away" ? "walk-out" : "sit");
-    case "walk-out":
-      return time < CAT_WALK ? { pose: "walk-out", time } : to("away");
-    case "walk-in":
-      return time < CAT_WALK ? { pose: "walk-in", time } : to("sit");
-    case "away":
-      return wants === "away" ? { pose: "away", time } : to("walk-in");
-    case "sleep":
-      return wants === "sleep" ? { pose: "sleep", time } : to("stretch");
-    default: // sitting
-      if (wants === "away") return to("walk-out");
-      if (wants === "sleep" && time >= CAT_SETTLE) return to("sleep");
-      return { pose: "sit", time };
-  }
-}
-
-// A walking cat: how far along its path (0 by the cushion, 1 off the balcony's
-// edge) and which of its two walking drawings shows.
-export function catWalk(cat) {
-  const along = Math.min(1, cat.time / CAT_WALK);
-  return { along: cat.pose === "walk-in" ? 1 - along : along, step: Math.floor(cat.time * 4) % 2 };
-}
-
 // --- the billboards ---------------------------------------------------------
 
 // A billboard is a small lit panel: on the iPod about 24 by 15 pixels, so it

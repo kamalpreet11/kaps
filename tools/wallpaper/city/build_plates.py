@@ -221,7 +221,7 @@ def sky_art(moon_folder):
 
 
 PETS = ("cat", "beagle")
-PET_POSES = ("sleep", "sit", "stretch", "walk-a", "walk-b", "back-a", "back-b")
+PET_POSES = ("sleep",)  # the pet rests on its cushion: one still drawing each
 
 
 def fill_holes(mask):
@@ -234,11 +234,9 @@ def fill_holes(mask):
     return ~outside
 
 
-def cat_pose(plate, empty, front, cushion=None, step=4):
-    """The pet in one pose plate: the biggest thing on the balcony that the emptied picture lacks.
+def cat_pose(plate, empty, front, step=4):
+    """The pet in a plate: the biggest thing on the balcony that the emptied picture lacks.
 
-    `cushion` is the box the pet sleeps in. A pet that has walked off leaves a dent
-    there, which is not part of the pet: inside that box only a strong change counts.
     Returns its cut-out (RGBA, cropped) and its box in the master's pixels.
     """
     width, height = plate.shape[1] // step, plate.shape[0] // step
@@ -246,10 +244,7 @@ def cat_pose(plate, empty, front, cushion=None, step=4):
     drift = mix.blur(was, 14) / np.maximum(mix.blur(now, 14), 0.05)
     change = mix.blur(np.abs(was - np.clip(now * drift, 0.0, 1.0)), 1.0).max(axis=2)
     near = grow(mix.resize(front[..., None], width, height)[..., 0] > 0.5, 3)
-    needed = np.full(change.shape, 0.13)
-    if cushion:
-        needed[cushion[1] // step:cushion[3] // step, cushion[0] // step:cushion[2] // step] = 0.30
-    labels, found = pieces(grow((change > needed) & near, 1))
+    labels, found = pieces(grow((change > 0.13) & near, 1))
     if not found:
         raise ValueError("no pet found in a pose plate")
     label, _, x0, y0, x1, y1 = found[0]
@@ -382,7 +377,7 @@ def device_copy(folder, size, full, layers, manifest, cut, boxes, front, pet_art
     for entry in scene["cars"] + scene["still"]:
         del entry["key"]
 
-    # Each pet has its own sheet of poses; only the chosen pet's is loaded.
+    # Each pet has its own small sheet; only the chosen pet's is loaded.
     scene["pets"] = {}
     for pet, poses in pet_art.items():
         if not poses:
@@ -453,7 +448,7 @@ def main():
     full = (master.shape[1], master.shape[0])
     assert abs(full[0] / full[1] - size[0] / size[1]) < 0.01, "the master and the screen differ in shape: something would be cropped"
 
-    # Weather plates and the cat's poses are extra: a view works without them.
+    # Weather plates and the resting beagle are extra: a view works without them.
     for extra in ("empty-rain", "empty-snow") + tuple("%s-%s" % (pet, pose) for pet in PETS for pose in PET_POSES):
         path = os.path.join(args.art, "plates", "%s-%s.jpg" % (args.name, extra))
         if not args.demo and os.path.exists(path):
@@ -521,7 +516,7 @@ def main():
             layer = np.concatenate([np.ones(layer.shape + (3,)), layer[..., None]], axis=2)
         write_png(os.path.join(out, name + ".png"), layer)
 
-    # The pets' poses. The cat asleep is the owner's own drawing (a mover on the balcony); the rest come from pose plates.
+    # The pets, each resting on the cushion. The cat is the owner's own drawing (a mover on the balcony); the beagle comes from its plate.
     manifest["pets"] = {pet: {} for pet in PETS}
     pet_art = {pet: {} for pet in PETS}
     on_balcony = [b for b in boxes if front[min(front.shape[0] - 1, (b["box"][1] + b["box"][3]) // 2), min(front.shape[1] - 1, (b["box"][0] + b["box"][2]) // 2)] > 0.5]
@@ -534,8 +529,7 @@ def main():
         for pose in PET_POSES:
             name = "%s-%s" % (pet, pose)
             if name in lined:
-                walking = pose.startswith(("walk", "back"))
-                art, box = cat_pose(lined[name], empty, front, cushion=manifest["pets"]["cat"].get("sleep", {}).get("box") if walking else None)
+                art, box = cat_pose(lined[name], empty, front)
                 write_png(os.path.join(out, name + ".png"), art)
                 manifest["pets"][pet][pose] = {"file": name + ".png", "box": box}
                 pet_art[pet][pose] = (art, box)

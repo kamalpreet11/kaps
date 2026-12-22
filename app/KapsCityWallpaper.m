@@ -24,7 +24,6 @@
 #define MAX_CARS 24
 #define MAX_STILL 32
 #define MAX_CLOUD_SHAPES 32
-#define POSES 7
 #define STARS 60
 #define MAX_TRAIN_LINES 24
 #define SUN_RADIUS 13
@@ -48,13 +47,12 @@ typedef struct {
   double head, twin;
 } city_mover;
 
-static const char *const pose_names[POSES] = {"sleep", "sit", "stretch", "walk-a", "walk-b", "back-a", "back-b"};
 
 /* Everything one view of the city needs. Loaded when first shown and kept: there is one Home. */
 typedef struct {
   BOOL loaded;
   const char *folder; /* "portrait" or "landscape" */
-  kaps_json *json;    /* kept for the pets' poses, read when the pet changes */
+  kaps_json *json;    /* kept for the pets' places, read when the pet changes */
   /* Where the strip and the clock sit in this view. */
   GLfloat strip_w, strip_h, bar_x, bar_y, bar_w, bar_h, clock_size, clock_tall, clock_base;
   GLfloat width, height, skyline, vanish_x, vanish_y;
@@ -73,10 +71,7 @@ typedef struct {
   int car_count, still_count;
   city_rect cloud_shapes[MAX_CLOUD_SHAPES];
   int cloud_shape_count;
-  struct {
-    BOOL have;
-    city_rect on_sheet, at;
-  } poses[POSES];
+  city_rect pet_on_sheet, pet_at; /* the chosen pet, resting on the cushion */
   struct {
     kaps_city_panel shows;
     GLfloat corners[8]; /* top left, top right, bottom left, bottom right */
@@ -324,20 +319,16 @@ static BOOL load_scene(void) {
   return YES;
 }
 
-/* The chosen pet's sheet of poses and where each pose goes. "none" has no sheet. */
+/* The chosen pet: one still drawing of it resting on the cushion. "none" has no drawing. */
 static void load_pet(const char *name) {
   if (strcmp(scene->pet_name, name) == 0) return;
   snprintf(scene->pet_name, sizeof scene->pet_name, "%s", name);
   scene->have_pet = NO;
-  const kaps_json *poses = kaps_json_get(kaps_json_get(scene->json, "pets"), name);
-  if (kaps_json_type_of(poses) != KAPS_JSON_OBJECT) return;
+  const kaps_json *resting = kaps_json_get(kaps_json_get(kaps_json_get(scene->json, "pets"), name), "sleep");
+  if (kaps_json_type_of(resting) != KAPS_JSON_OBJECT) return;
   if (!load_texture([NSString stringWithFormat:@"%s.png", name], AS_CUTOUT, YES, &scene->pet)) return;
-  for (int i = 0; i < POSES; i++) {
-    const kaps_json *pose = kaps_json_get(poses, pose_names[i]);
-    scene->poses[i].have = pose != NULL;
-    scene->poses[i].on_sheet = read_rect(kaps_json_get(pose, "rect"));
-    scene->poses[i].at = read_box(kaps_json_get(pose, "box"));
-  }
+  scene->pet_on_sheet = read_rect(kaps_json_get(resting, "rect"));
+  scene->pet_at = read_box(kaps_json_get(resting, "box"));
   scene->have_pet = YES;
 }
 
@@ -562,8 +553,8 @@ static void draw_sun(kaps_city_place at, double seen) {
 
 /* The moon: the owner's photograph of the phase nearest tonight's. Its dark part is see-through, so the sky shows there. */
 static void draw_moon(kaps_city_place at, double phase, double seen) {
-  if (scene->moon_count == 0) return;
-  const int which = (int)floor(phase * scene->moon_count + 0.5) % scene->moon_count;
+  const int which = kaps_city_moon_picture(phase, scene->moon_count);
+  if (which < 0) return;
   draw_sky_sprite(scene->moons[which], at.x, at.y, MOON_RADIUS * 2, 1, 1, 1, seen);
 }
 
@@ -847,8 +838,6 @@ static void make_strip(const kaps_city_weather_kind kinds[STRIP_DAYS], int days,
       [self release];
       return nil;
     }
-    pet.pose = KAPS_CITY_PET_AWAY;
-    settled = NO;
     tappedDay = -1;
     [self readSettings];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(readSettings) name:KapsWallpaperSettingsDidChangeNotification object:nil];
@@ -872,7 +861,6 @@ static void make_strip(const kaps_city_weather_kind kinds[STRIP_DAYS], int days,
   [EAGLContext setCurrentContext:context];
   load_pet([[KapsWallpapers choiceFor:@"pet" ofWallpaper:@"city"] UTF8String]);
   billboards = [[KapsWallpapers choiceFor:@"billboards" ofWallpaper:@"city"] isEqualToString:@"on"];
-  settled = NO; /* a new pet is simply there, in whatever its routine says */
 }
 
 /* The iPod was turned: show the view drawn for that way up. Lying flat keeps the last one. */
@@ -903,7 +891,6 @@ static void make_strip(const kaps_city_weather_kind kinds[STRIP_DAYS], int days,
   turn = now;
   shownMinute = -1;
   stripState = 0;
-  settled = NO;
   scene->pet_name[0] = '\0';
   [self readSettings];
 }
@@ -1271,37 +1258,10 @@ static void make_strip(const kaps_city_weather_kind kinds[STRIP_DAYS], int days,
     glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
   }
 
-  /* 10. The pet follows its routine: it stretches, walks off and walks back, never just appears. */
+  /* 10. The pet rests on its cushion: a still drawing, lit like everything else. */
   if (scene->have_pet) {
-    const kaps_city_pet_pose wants = kaps_city_pet_wants(minutes, sky_now);
-    if (!settled) {
-      pet.pose = wants;
-      pet.time = 0;
-      settled = YES;
-    } else {
-      pet = kaps_city_pet_step(pet, wants, passed);
-    }
-    const kaps_city_pet_walk walk = kaps_city_pet_walk_of(pet);
-    int pose = -1;
-    switch (pet.pose) {
-      case KAPS_CITY_PET_SLEEP: pose = 0; break;
-      case KAPS_CITY_PET_SIT: pose = 1; break;
-      case KAPS_CITY_PET_STRETCH: pose = 2; break;
-      case KAPS_CITY_PET_WALK_OUT: pose = 3 + walk.step; break;
-      case KAPS_CITY_PET_WALK_IN: pose = 5 + walk.step; break;
-      default: break;
-    }
-    if (pose >= 0 && scene->poses[pose].have) {
-      city_rect at = scene->poses[pose].at;
-      if (pet.pose == KAPS_CITY_PET_WALK_OUT || pet.pose == KAPS_CITY_PET_WALK_IN) {
-        /* The walk leads off the bottom edge of the balcony, drifting a little toward the railing. */
-        const double far = scene->height - at.y + 5;
-        at.x += (GLfloat)(walk.along * far * 0.15);
-        at.y += (GLfloat)(walk.along * far);
-      }
-      set_colour(tint, 1, 1);
-      draw_sprite(&scene->pet, scene->poses[pose].on_sheet, at);
-    }
+    set_colour(tint, 1, 1);
+    draw_sprite(&scene->pet, scene->pet_on_sheet, scene->pet_at);
   }
 
   /* 11. Rain and snow fall in front of it all. */

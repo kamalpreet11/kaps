@@ -73,7 +73,7 @@ const [colour, lights, strings, front, road, movers, clouds] = await Promise.all
   picture(manifest.layers.front), picture(manifest.layers.road), picture(manifest.pieces.movers), picture(manifest.pieces.clouds),
 ]);
 
-// Each pet's poses, cut from the owner's picture and its edited versions.
+// Each pet, resting on the cushion: the cat is the owner's own drawing, the beagle an edited version of it.
 const pets = {};
 for (const [name, poses] of Object.entries(manifest.pets || {})) {
   pets[name] = {};
@@ -150,7 +150,6 @@ for (const car of cars) {
 // Each car drives the loop twice over, half a loop apart, so the avenue is never empty.
 cars.push(...cars.map((car) => ({ ...car, lit: sheet(car.art.width, car.art.height), id: car.id + 100, head: car.head + 31 + chance(car.id, 6) * 9 })));
 for (const poses of Object.values(pets)) for (const pose of Object.values(poses)) pose.lit = sheet(pose.art.width, pose.art.height);
-let pet = null; // { pose, time }: where the pet is in its routine
 window.kaps = { cars, still, balcony };
 const trainArt = piece(trainBox);
 const trainLit = sheet(trainArt.width, trainArt.height);
@@ -652,24 +651,11 @@ function draw(minutes, phase, wall) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.drawImage(frontLit, 0, 0);
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
-  // The pet follows its routine: it stretches, walks off and walks back, never just appears.
-  const chosen = pets[document.getElementById("pet").value];
-  if (chosen) {
-    const wants = scene.catWants(minutes, weather);
-    if (params.has("freeze") || pet === null) pet = { pose: params.get("pose") || wants, time: Number(params.get("posetime") || 0) };
-    else pet = scene.catStep(pet, wants, Math.min(0.5, passed));
-    const walk = scene.catWalk(pet);
-    const pose = { "walk-out": ["walk-a", "walk-b"][walk.step], "walk-in": ["back-a", "back-b"][walk.step] }[pet.pose] || pet.pose;
-    const drawn = chosen[pose];
-    if (drawn && pet.pose !== "away") {
-      // The walk leads off the bottom edge of the balcony, drifting a little toward the railing.
-      const walking = pet.pose === "walk-out" || pet.pose === "walk-in";
-      const far = master.height - drawn.box[1] + 20;
-      const dx = walking ? walk.along * far * 0.15 : 0;
-      const dy = walking ? walk.along * far : 0;
-      tinted(drawn.lit, drawn.art, moverTint, drawn.art.width, drawn.art.height);
-      ctx.drawImage(drawn.lit, (drawn.box[0] + dx) * toScreen, (drawn.box[1] + dy) * toScreen, drawn.art.width * toScreen, drawn.art.height * toScreen);
-    }
+  // The pet rests on its cushion: a still drawing, lit like everything else.
+  const resting = (pets[document.getElementById("pet").value] || {}).sleep;
+  if (resting) {
+    tinted(resting.lit, resting.art, moverTint, resting.art.width, resting.art.height);
+    ctx.drawImage(resting.lit, resting.box[0] * toScreen, resting.box[1] * toScreen, resting.art.width * toScreen, resting.art.height * toScreen);
   }
 
   // 9. Rain and snow fall in front of it all.
@@ -699,7 +685,7 @@ function draw(minutes, phase, wall) {
 
   drawPanel(ctx, minutes, kinds, shown);
   document.getElementById("state").textContent =
-    `sun ${sun.toFixed(1)}°, city lights ${Math.round(now.lights * 100)}%, string lights ${now.strings > 0.5 ? "on" : "off"}, traffic ${Math.round(out * 100)}%, showing ${shown === 0 ? "today" : "day +" + shown} (${kinds[shown]}), pet ${pet ? pet.pose : "none"}`;
+    `sun ${sun.toFixed(1)}°, city lights ${Math.round(now.lights * 100)}%, string lights ${now.strings > 0.5 ? "on" : "off"}, traffic ${Math.round(out * 100)}%, showing ${shown === 0 ? "today" : "day +" + shown} (${kinds[shown]}), pet ${document.getElementById("pet").value || "none"}`;
 }
 
 const time = document.getElementById("time");
