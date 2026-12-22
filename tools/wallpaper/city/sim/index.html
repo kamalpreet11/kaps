@@ -85,7 +85,7 @@ for (const [name, poses] of Object.entries(manifest.pets || {})) {
 const [W, H] = manifest.size;
 const master = { width: manifest.master[0], height: manifest.master[1] };
 const toScreen = W / master.width;
-const frame = { width: W, height: H, skyline: H * manifest.skyline, top: 30 };
+const frame = { width: W, height: H, skyline: H * manifest.skyline, top: 34 };
 const day = { sunrise: 6 * 60 + 10, sunset: 19 * 60 + 40, moonrise: 20 * 60 + 30, moonset: 5 * 60 + 20 };
 const city = params.get("city") || "Tokyo";
 // The week on the strip: today's weather comes from the menu, the rest is a sample forecast (WMO codes).
@@ -170,8 +170,9 @@ function resize() {
   cloudLit = sheet(clouds.width, clouds.height);
 }
 
+const SUN_RADIUS = 13; // on the portrait screen; the landscape screen draws it the same size
 function drawMoon(ctx, at, phase, sky) {
-  const r = 8;
+  const r = 12;
   ctx.fillStyle = "rgb(240,238,226)";
   ctx.beginPath();
   ctx.arc(at.x, at.y, r, 0, Math.PI * 2);
@@ -189,15 +190,58 @@ function drawMoon(ctx, at, phase, sky) {
   ctx.restore();
 }
 
-// The train is drawn in thin rows, each shrunk toward the vanishing point by its own distance.
+// One triangle of a picture, moved to three new corners. A flat canvas can only slide, turn and
+// shear a picture, which is exact for a triangle: the train's skin is drawn as many small ones.
+function triangle(ctx, source, from, to) {
+  const [a, b, c] = from;
+  const [p, q, r] = to;
+  const det = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
+  if (Math.abs(det) < 1e-6) return;
+  const m11 = ((q.x - p.x) * (c.y - a.y) - (r.x - p.x) * (b.y - a.y)) / det;
+  const m12 = ((r.x - p.x) * (b.x - a.x) - (q.x - p.x) * (c.x - a.x)) / det;
+  const m21 = ((q.y - p.y) * (c.y - a.y) - (r.y - p.y) * (b.y - a.y)) / det;
+  const m22 = ((r.y - p.y) * (b.x - a.x) - (q.y - p.y) * (c.x - a.x)) / det;
+  ctx.save();
+  ctx.beginPath();
+  // A hair wider than the triangle, so neighbours leave no seam.
+  const cx = (p.x + q.x + r.x) / 3, cy = (p.y + q.y + r.y) / 3;
+  for (const [i, corner] of [p, q, r].entries()) {
+    const reach = Math.hypot(corner.x - cx, corner.y - cy) || 1;
+    const x = corner.x + ((corner.x - cx) / reach) * 0.35, y = corner.y + ((corner.y - cy) / reach) * 0.35;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.clip();
+  ctx.transform(m11, m21, m12, m22, p.x - m11 * a.x - m12 * a.y, p.y - m21 * a.x - m22 * a.y);
+  ctx.drawImage(source, 0, 0);
+  ctx.restore();
+}
+
+// The train is a solid: its front face pushed back toward the vanishing point. Each of its lines to the
+// vanishing point is cut into steps of equal depth, and every point keeps its own depth as the train moves.
+const TRAIN_STEPS = 14;
 function drawTrain(ctx, source, along) {
-  const [x0, y0, x1, y1] = trainBox;
-  const band = 3;
-  for (let y = y0; y < y1; y += band) {
-    const left = scene.alongTrack({ x: x0, y }, along, vanish, y1);
-    if (left.scale <= 0.03 || left.scale > 9) continue;
-    ctx.drawImage(source, 0, y - y0, x1 - x0, band,
-      left.x * toScreen, left.y * toScreen, (x1 - x0) * left.scale * toScreen, band * left.scale * toScreen + 0.6);
+  const [x0, y0] = trainBox;
+  const { lines, far } = manifest.train;
+  const grid = lines.map(([fx, fy, ex, ey]) => {
+    const column = [];
+    for (let j = 0; j <= TRAIN_STEPS + 1; j++) {
+      const front = j <= TRAIN_STEPS ? { x: fx, y: fy } : { x: ex, y: ey }; // the last step crosses the front face itself
+      const zeta = j <= TRAIN_STEPS ? far + ((1 - far) * j) / TRAIN_STEPS : 1;
+      const rest = scene.solid(front, zeta, 0, vanish);
+      const now = scene.solid(front, zeta, along, vanish);
+      column.push({ from: { x: rest.x / rest.w - x0, y: rest.y / rest.w - y0 }, w: now.w, to: { x: (now.x / now.w) * toScreen, y: (now.y / now.w) * toScreen } });
+    }
+    return column;
+  });
+  for (let i = 0; i + 1 < grid.length; i++) {
+    for (let j = 0; j <= TRAIN_STEPS; j++) {
+      const corners = [grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]];
+      if (corners.some((corner) => corner.w <= 0.04)) continue; // level with the eye or behind it
+      if (corners.every((corner) => corner.to.x > W + 40 || corner.to.y > H + 40)) continue;
+      triangle(ctx, source, [corners[0].from, corners[1].from, corners[2].from], [corners[0].to, corners[1].to, corners[2].to]);
+      triangle(ctx, source, [corners[0].from, corners[2].from, corners[3].from], [corners[0].to, corners[2].to, corners[3].to]);
+    }
   }
 }
 
@@ -402,27 +446,34 @@ function draw(minutes, phase, wall) {
   // 2. The sun and the moon, behind everything but the sky.
   const sunAt = scene.sunPlace(minutes, day, frame);
   if (sunAt.height > -4) {
-    // A painted sun: a flat warm disc with an ink edge and a faint halo, never a glare.
+    // A painted sun: a flat warm disc with a soft ink edge and a faint halo, never a glare.
     const low = Math.min(1, Math.max(0, 1 - sunAt.height / 18));
     const seen = 1 - 0.85 * dull;
-    const halo = ctx.createRadialGradient(sunAt.x, sunAt.y, 9, sunAt.x, sunAt.y, 24 + 14 * low);
-    halo.addColorStop(0, `rgba(255,${Math.round(238 - 46 * low)},${Math.round(176 - 76 * low)},${0.34 * seen})`);
-    halo.addColorStop(1, `rgba(255,${Math.round(228 - 40 * low)},${Math.round(160 - 60 * low)},0)`);
+    const r = SUN_RADIUS;
+    if (low > 0) { // low in the sky it lights the air around it, from behind the buildings
+      const glow = ctx.createRadialGradient(sunAt.x, sunAt.y, r, sunAt.x, sunAt.y, r * 7);
+      glow.addColorStop(0, `rgba(255,${Math.round(214 - 30 * low)},${Math.round(150 - 40 * low)},${0.42 * low * seen})`);
+      glow.addColorStop(1, "rgba(255,190,120,0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(sunAt.x - r * 7, sunAt.y - r * 7, r * 14, r * 14);
+    }
+    const halo = ctx.createRadialGradient(sunAt.x, sunAt.y, r, sunAt.x, sunAt.y, r * 1.67);
+    halo.addColorStop(0, `rgba(255,${Math.round(230 - 40 * low)},${Math.round(153 - 60 * low)},${0.38 * seen})`);
+    halo.addColorStop(1, `rgba(255,${Math.round(230 - 40 * low)},${Math.round(153 - 60 * low)},0)`);
     ctx.fillStyle = halo;
-    ctx.fillRect(sunAt.x - 40, sunAt.y - 40, 80, 80);
+    ctx.fillRect(sunAt.x - r * 2, sunAt.y - r * 2, r * 4, r * 4);
     ctx.globalAlpha = seen;
-    ctx.fillStyle = `rgb(255,${Math.round(240 - 62 * low)},${Math.round(186 - 106 * low)})`;
+    const body = ctx.createRadialGradient(sunAt.x, sunAt.y, 0, sunAt.x, sunAt.y, r);
+    body.addColorStop(0, `rgb(255,${Math.round(242 - 50 * low)},${Math.round(184 - 90 * low)})`);
+    body.addColorStop(1, `rgb(255,${Math.round(219 - 60 * low)},${Math.round(117 - 60 * low)})`);
+    ctx.fillStyle = body;
     ctx.beginPath();
-    ctx.arc(sunAt.x, sunAt.y, 10, 0, Math.PI * 2);
+    ctx.arc(sunAt.x, sunAt.y, r, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = "rgba(255,252,226,0.55)";
+    ctx.strokeStyle = `rgba(${Math.round(204 - 30 * low)},${Math.round(117 - 30 * low)},41,0.55)`;
+    ctx.lineWidth = r * 0.1;
     ctx.beginPath();
-    ctx.arc(sunAt.x - 1.8, sunAt.y - 1.8, 6.4, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = `rgba(${Math.round(176 - 30 * low)},${Math.round(112 - 30 * low)},48,0.6)`;
-    ctx.lineWidth = 0.9;
-    ctx.beginPath();
-    ctx.arc(sunAt.x, sunAt.y, 10, 0, Math.PI * 2);
+    ctx.arc(sunAt.x, sunAt.y, r * 0.95, 0, Math.PI * 2);
     ctx.stroke();
     ctx.globalAlpha = 1;
   }
@@ -538,8 +589,7 @@ function draw(minutes, phase, wall) {
     if (chance(car.id, 9) > out) continue;
     tinted(car.lit, car.art, moverTint, car.art.width, car.art.height);
     const [x0, , x1, y1] = car.box;
-    const along = scene.carAlong(wall, car, vanish, master.height);
-    const base = scene.alongTrack({ x: x0, y: y1 }, along, vanish, y1);
+    const base = scene.carPlace(wall, { x: x0, restY: y1, direction: car.direction, head: car.head }, vanish, master.height);
     const w = (x1 - x0) * base.scale * toScreen;
     const h = car.art.height * base.scale * toScreen;
     roadCtx.drawImage(car.lit, base.x * toScreen, base.y * toScreen - h, w, h);

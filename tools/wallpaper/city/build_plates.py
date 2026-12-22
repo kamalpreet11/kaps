@@ -137,6 +137,89 @@ def movers(master, empty, cover, step=4):
     return np.concatenate([master, alpha], axis=2), boxes
 
 
+def train_solid(alpha, box, vanish, front, rays=16):
+    """The train as a solid: its front face pushed back toward the vanishing point.
+
+    The picture looks down the line, so every point of the train lies on a line from the vanishing point to
+    the front face, some way back. Returns, for evenly spread lines across the front face, where each enters
+    and leaves the face ([enter x, enter y, leave x, leave y]), and how deep the tail is in front-face depths.
+    """
+    vanish = np.array(vanish, dtype=float)
+    face = np.array(front, dtype=float)
+    turns = np.arctan2(face[:, 1] - vanish[1], face[:, 0] - vanish[0])
+    low, high = turns.min(), turns.max()
+
+    def crossings(turn):
+        way = np.array([np.cos(turn), np.sin(turn)])
+        found = []
+        for a, b in zip(face, np.roll(face, -1, axis=0)):
+            edge = b - a
+            cross = way[0] * edge[1] - way[1] * edge[0]
+            if abs(cross) < 1e-9:
+                continue
+            along_ray = ((a[0] - vanish[0]) * edge[1] - (a[1] - vanish[1]) * edge[0]) / cross
+            along_edge = ((a[0] - vanish[0]) * way[1] - (a[1] - vanish[1]) * way[0]) / cross
+            if -1e-6 <= along_edge <= 1 + 1e-6 and along_ray > 0:
+                found.append(along_ray)
+        return (min(found), max(found)) if found else None
+
+    lines, enters, spread = [], [], []
+    for i in range(rays + 1):
+        turn = low + (high - low) * min(max(i / rays, 0.002), 0.998)
+        hit = crossings(turn)
+        if hit is None:
+            continue
+        way = np.array([np.cos(turn), np.sin(turn)])
+        lines.append([float(v) for v in np.concatenate([vanish + way * hit[0], vanish + way * hit[1]])])
+        enters.append(hit[0])
+        spread.append(turn)
+    # How deep the tail is: the farthest back any of the train's own pixels sits on its line.
+    x0, y0, x1, y1 = box
+    ys, xs = np.where(alpha[y0:y1, x0:x1] > 0.5)
+    dx, dy = xs + x0 - vanish[0], ys + y0 - vanish[1]
+    turn, reach = np.arctan2(dy, dx), np.hypot(dx, dy)
+    inside = (turn >= spread[0]) & (turn <= spread[-1])
+    depth = np.interp(turn[inside], spread, enters) / np.maximum(reach[inside], 1.0)
+    far = float(np.percentile(depth[depth > 1.0], 99.5)) * 1.03 if (depth > 1.0).any() else 2.0
+    return lines, far
+
+
+def sky_art(moon_folder):
+    """The sun, its glow and the moon's phases, as small pictures for one sheet.
+
+    The sun is a flat warm disc with a soft ink edge, as the pictures' own shapes have, never a glare.
+    The moon is the owner's photographs: the lit part of each, with the dark part left see-through.
+    """
+    side = 64
+    rows, cols = np.mgrid[0:side, 0:side]
+    reach = np.hypot(rows - (side - 1) / 2, cols - (side - 1) / 2) / (side / 2)  # 0 at the centre, 1 at the edge
+    disc = 0.60  # the disc fills this much of its picture; the rest is its halo
+    inside = np.clip((disc - reach) * side / 2, 0.0, 1.0)
+    warm = np.array([1.0, 0.95, 0.72]) + (np.array([1.0, 0.86, 0.46]) - np.array([1.0, 0.95, 0.72])) * np.clip(reach / disc, 0, 1)[..., None] ** 2
+    ink = np.clip(1.0 - np.abs(reach - disc + 0.035) / 0.035, 0.0, 1.0)[..., None] * 0.55
+    colour = warm * (1 - ink) + np.array([0.80, 0.46, 0.16]) * ink
+    halo = np.clip((1.0 - reach) / (1.0 - disc), 0.0, 1.0) ** 2 * 0.38
+    sun = np.concatenate([np.where(inside[..., None] > 0, colour, np.array([1.0, 0.90, 0.60])), np.maximum(inside, halo * (1 - inside))[..., None]], axis=2)
+    glow = np.concatenate([np.ones((side, side, 3)), (np.clip(1.0 - reach, 0.0, 1.0) ** 2)[..., None]], axis=2)
+    art = [("sun", sun), ("glow", glow)]
+    names = ("new.jpg", "waxing-crescent.jpg", "first-quarter.jpg", "waxing-gibbous.jpg", "full.webp", "waning-gibbous.webp", "last-quarter.webp", "waning-crescent.webp")
+    full = os.path.join(moon_folder, "full.webp")
+    if os.path.exists(full):
+        bright = np.where(read_picture(full).max(axis=2) > 0.12)
+        y0, y1, x0, x1 = bright[0].min(), bright[0].max() + 1, bright[1].min(), bright[1].max() + 1
+        small = 48
+        r, c = np.mgrid[0:small, 0:small]
+        round_edge = np.clip(small / 2 - 0.5 - np.hypot(r - (small - 1) / 2, c - (small - 1) / 2), 0.0, 1.0)
+        for i, name in enumerate(names):
+            path = os.path.join(moon_folder, name)
+            if not os.path.exists(path):
+                continue
+            photo = mix.resize(read_picture(path)[y0:y1, x0:x1], small, small)
+            lit = np.clip((photo.max(axis=2) - 0.05) / 0.16, 0.0, 1.0)
+            art.append(("moon%d" % i, np.concatenate([np.clip(photo * 1.3, 0, 1), (lit * round_edge)[..., None]], axis=2)))
+    return art
+
+
 PETS = ("cat", "beagle")
 PET_POSES = ("sleep", "sit", "stretch", "walk-a", "walk-b", "back-a", "back-b")
 
@@ -264,7 +347,10 @@ def device_copy(folder, size, full, layers, manifest, cut, boxes, front, pet_art
     vx, vy = manifest["vanish"]
     train = boxes[0]["box"]
     tfx, tfy = train[2] - 40, train[3]
-    sprites, cars, still = [("train", shrink(cut[train[1]:train[3], train[0]:train[2]]))], [], []
+    # The train grows as it passes the balcony, so it is kept sharper than the rest.
+    train_art = cut[train[1]:train[3], train[0]:train[2]]
+    train_art = mix.resize(train_art, int(round(train_art.shape[1] * to_screen * 3)), int(round(train_art.shape[0] * to_screen * 3)))
+    sprites, cars, still = [("train", train_art)], [], []
     for i, mover in enumerate(boxes[1:], start=1):
         x0, y0, x1, y1 = mover["box"]
         cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
@@ -283,22 +369,14 @@ def device_copy(folder, size, full, layers, manifest, cut, boxes, front, pet_art
         car["direction"] = 1 if car.pop("lane") > middle else -1  # lanes by the railway run away from the balcony
         car["head"] = round(scatter(car["id"], 5) * 40, 2)
         car["twin"] = round(car["head"] + 31 + scatter(car["id"], 6) * 9, 2)  # each car drives the loop twice, half a loop apart
-    # The owner's full-moon photograph rides on the same sheet: a disc cut from its black sky.
-    moon_file = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(folder))), "..", "kaps-local", "wallpaper-city", "reference", "moon", "full.webp")
-    moon_file = os.environ.get("KAPS_CITY_MOON") or os.path.normpath(os.path.join(ROOT, "..", "kaps-local", "wallpaper-city", "reference", "moon", "full.webp"))
-    if os.path.exists(moon_file):
-        photo = read_picture(moon_file)
-        bright = np.where(photo.max(axis=2) > 0.12)
-        y0, y1, x0, x1 = bright[0].min(), bright[0].max() + 1, bright[1].min(), bright[1].max() + 1
-        disc = mix.resize(photo[y0:y1, x0:x1], 40, 40)
-        rows, cols = np.mgrid[0:40, 0:40]
-        round_edge = np.clip(20.0 - np.hypot(rows - 19.5, cols - 19.5), 0.0, 1.0)
-        sprites.append(("moon", np.concatenate([np.clip(disc * 1.25, 0, 1), round_edge[..., None]], axis=2)))
     sheet, places = pack(sprites)
     write_png(os.path.join(folder, "movers.png"), sheet)
-    if "moon" in places:
-        scene["moon"] = places["moon"]
-    scene["train"] = {"rect": places["train"], "box": on_screen(train)}
+    scene["train"] = {"rect": places["train"], "box": on_screen(train), "far": round(manifest["train"]["far"], 4),
+                      "lines": [on_screen(line) for line in manifest["train"]["lines"]]}
+    # The sun, its glow and the moon's phases have a small sheet of their own.
+    sky, sky_places = pack(sky_art(os.environ.get("KAPS_CITY_MOON") or os.path.normpath(os.path.join(ROOT, "..", "kaps-local", "wallpaper-city", "reference", "moon"))), side=256)
+    write_png(os.path.join(folder, "sky.png"), sky)
+    scene["sky"] = {"sun": sky_places["sun"], "glow": sky_places["glow"], "moons": [sky_places[key] for key in sorted(sky_places) if key.startswith("moon")]}
     scene["cars"] = [dict(car, rect=places[car["key"]]) for car in cars]
     scene["still"] = [dict(mover, rect=places[mover["key"]]) for mover in still]
     for entry in scene["cars"] + scene["still"]:
@@ -404,7 +482,19 @@ def main():
     road = np.clip((np.minimum(keyed[..., 0], keyed[..., 2]) - keyed[..., 1] - 0.08) / 0.2, 0.0, 1.0)  # where cars may show: they pass behind whatever stands over the road
     cut, boxes = movers(master, empty, cover)
     manifest["movers"] = boxes
-    sheets = [] if args.demo else [os.path.join(args.art, "plates", name) for name in ("cloud-strip.jpg", "cloud-sheet-2.jpg")]
+    # The train is the biggest mover. Its front face is marked per view; a made-up picture gets a plain one.
+    tx0, ty0, tx1, ty1 = boxes[0]["box"]
+    face = [[x * full[0], y * full[1]] for x, y in place["train_front"]] if "train_front" in place else \
+        [[tx0 + (tx1 - tx0) * 0.7, ty0 + (ty1 - ty0) * 0.7], [tx1, ty0 + (ty1 - ty0) * 0.7], [tx1, ty1], [tx0 + (tx1 - tx0) * 0.7, ty1]]
+    lines, far = train_solid(cut[..., 3], boxes[0]["box"], manifest["vanish"], face)
+    manifest["train"] = {"lines": lines, "far": far}
+    # The scene's rules drop a leaving train at -1.6 front-depths (TRAIN_GONE): by then its tail must be off the picture.
+    if "train_front" in place:
+        for fx, fy, _, _ in lines:
+            tx = manifest["vanish"][0] + (fx - manifest["vanish"][0]) / (far - 1.6)
+            ty = manifest["vanish"][1] + (fy - manifest["vanish"][1]) / (far - 1.6)
+            assert far > 1.6 and (tx > full[0] or ty > full[1] or tx < 0), "the train's tail would still be in view when it is dropped"
+    sheets = [] if args.demo else [os.path.join(args.art, "plates", name) for name in ("cloud-sheet-3.jpg",)]
     sheets = [read_picture(path) for path in sheets if os.path.exists(path)]
     if sheets:
         clouds, manifest["clouds"] = cloud_sheets(sheets)

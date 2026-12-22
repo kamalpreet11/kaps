@@ -22,18 +22,21 @@ export function height(minutes, rise, set, peak = SUN_PEAK, depth = NIGHT_DEPTH)
 
 export const sunHeight = (minutes, day) => height(minutes, day.sunrise, day.sunset);
 
-// Where it is on the screen: it comes up from behind the skyline on one side,
-// reaches the top of the screen by TOP_AT degrees and rests there, drifting
-// across, until it comes down on the other side.
-export const TOP_AT = 22;
+// Where it is on the screen: half an oval. It comes straight up from behind the
+// skyline on one side, arcs over the top of the screen at the middle of its
+// time up, and goes down behind the skyline on the other side. While it is down
+// it travels back underneath, behind the city. `from` and `to` are shares of the width.
 export function place(minutes, rise, set, frame, from = 0.42, to = 0.9) {
   const up = (((set - rise) % 1440) + 1440) % 1440 || 1440;
   const since = (((minutes - rise) % 1440) + 1440) % 1440;
-  const high = height(minutes, rise, set);
+  const middle = (from + to) / 2;
+  const reach = (to - from) / 2;
+  const tall = frame.skyline - frame.top;
+  const turn = since <= up ? (Math.PI * since) / up : Math.PI + (Math.PI * (since - up)) / (1440 - up);
   return {
-    x: frame.width * (from + (to - from) * clamp(since / up)),
-    y: Math.max(frame.top, frame.skyline - (high / TOP_AT) * (frame.skyline - frame.top)),
-    height: high,
+    x: frame.width * (middle - reach * Math.cos(turn)),
+    y: frame.skyline - tall * Math.sin(turn) * (since <= up ? 1 : 0.6),
+    height: height(minutes, rise, set),
   };
 }
 
@@ -78,45 +81,59 @@ export function light(sun, times) {
 
 // Each minute: the train that stood through the last minute leaves toward the
 // balcony, and the next one comes up the line and stops. `along` is how far a
-// train is from its resting place, in the track's own measure: 0 at rest,
-// positive down the line, negative toward the balcony (-1 is at the eye).
-export const TRAIN_LEAVE = 7;
-export const TRAIN_COMES = 4;
-export const TRAIN_ARRIVED = 13;
-export const TRAIN_FAR = 14;
-export const TRAIN_GONE = -0.86;
+// train is from its resting place, measured in the distance from the eye to
+// its front at rest: 0 at rest, positive down the line, negative toward the
+// balcony (-1 is level with the eye).
+//
+// It moves as a heavy thing does. Leaving, it gains speed evenly from rest.
+// Arriving, it cruises at one speed, then brakes evenly to a stop.
+export const TRAIN_LEAVE = 9; // seconds the old train takes to pass the balcony
+export const TRAIN_GONE = -1.6; // where it is dropped: all of it is past the edge of the screen
+export const TRAIN_BRAKES = 18; // when the next one starts to brake
+export const TRAIN_ARRIVED = 27;
+export const TRAIN_SPEED = 0.4; // its cruising speed, per second
+export const TRAIN_FAR = TRAIN_SPEED * TRAIN_BRAKES + (TRAIN_SPEED * (TRAIN_ARRIVED - TRAIN_BRAKES)) / 2; // where it is as the minute turns
 
 export function trains(second) {
   if (second >= TRAIN_ARRIVED) return [{ along: 0 }];
-  const coming = clamp((second - TRAIN_COMES) / (TRAIN_ARRIVED - TRAIN_COMES));
-  const next = { along: TRAIN_FAR * (1 - coming) ** 2 };
+  const next = { along: second < TRAIN_BRAKES ? TRAIN_FAR - TRAIN_SPEED * second : (TRAIN_SPEED * (TRAIN_ARRIVED - second) ** 2) / (2 * (TRAIN_ARRIVED - TRAIN_BRAKES)) };
   if (second >= TRAIN_LEAVE) return [next];
   const gone = second / TRAIN_LEAVE;
   return [{ along: gone === 0 ? 0 : TRAIN_GONE * gone * gone }, next];
 }
 
-// Where a point of a train drawn at rest goes when the train is `along` the track.
-// Things on the track bed are as far away as their row is close to the horizon,
-// so each row of the train shrinks toward the vanishing point by its own amount.
-export function alongTrack(point, along, vanish, restY) {
-  const depth = (point.y - vanish.y) / (restY - vanish.y);
-  const scale = 1 / (1 + along * depth);
-  return { x: vanish.x + (point.x - vanish.x) * scale, y: vanish.y + (point.y - vanish.y) * scale, scale };
+// A point of a solid thing that travels the line, such as a train. The picture
+// looks down the line, so the thing is its front face pushed back toward the
+// vanishing point: `front` is where the point's own line to the vanishing point
+// meets the front face, and `zeta` is how deep the point is, in front-face
+// depths (1 on the front face, more toward the tail). Moving the thing `along`
+// adds the same depth to every point, so it keeps its shape and its length.
+// Returns the place times `w`: divide x and y by w. A `w` of zero or less is
+// behind the viewer, which the drawing clips.
+export function solid(front, zeta, along, vanish) {
+  const w = zeta + along;
+  return { x: vanish.x * w + (front.x - vanish.x), y: vanish.y * w + (front.y - vanish.y), w };
 }
 
 // --- traffic ----------------------------------------------------------------
 
-// A car drawn in the picture at row `restY` drives along the avenue. Its distance
-// is 1 / (row - horizon), so equal speeds look slow far away and fast close by.
-// It loops from far down the line to past the bottom of the screen (or the
-// other way), and returns the `along` to hand to alongTrack.
-export function carAlong(seconds, car, vanish, bottom, speed = 0.00012) {
-  const rest = 1 / (car.restY - vanish.y);
-  const near = 1 / (bottom + 80 - vanish.y);
-  const far = 1 / 110; // beyond this a car is a dot: it turns back into the loop there
+// A car drawn in the picture with its wheels on row `restY` drives its lane,
+// the line from where it is drawn to the vanishing point. On the road, how far
+// away a thing is goes as 1 / (row - horizon). The car covers the same distance
+// every second, so it crawls up the screen far away and sweeps past close by,
+// and it is one drawing made bigger or smaller, never bent. It loops between
+// the far end of the avenue and just past the bottom of the screen. `bottom`
+// is the screen's height: distances are counted in it.
+export const CAR_SPEED = 0.25;
+export function carPlace(seconds, car, vanish, bottom) {
+  const depth = (row) => bottom / (row - vanish.y);
+  const rest = depth(car.restY);
+  const near = depth(bottom * 1.17);
+  const far = depth(vanish.y + bottom * 0.065);
   const span = far - near;
-  const at = near + ((((rest - near + car.direction * speed * (seconds + car.head)) % span) + span) % span);
-  return at / rest - 1;
+  const at = near + ((((rest - near + car.direction * CAR_SPEED * (seconds + car.head)) % span) + span) % span);
+  const scale = rest / at;
+  return { x: vanish.x + (car.x - vanish.x) * scale, y: vanish.y + (car.restY - vanish.y) * scale, scale };
 }
 
 // How much of the traffic is out: all of it by day, about a third late at night.

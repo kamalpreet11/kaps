@@ -32,11 +32,14 @@ double kaps_city_height(double minutes, double rise, double set) {
 kaps_city_place kaps_city_place_of(double minutes, double rise, double set, const kaps_city_frame *frame, double from, double to) {
   double up = up_span(rise, set);
   double since = wrap(minutes - rise, 1440);
+  double middle = (from + to) / 2, reach = (to - from) / 2;
+  double tall = frame->skyline - frame->top;
+  int is_up = since <= up;
+  double turn = is_up ? M_PI * since / up : M_PI + M_PI * (since - up) / (1440 - up);
   kaps_city_place place;
   place.height = kaps_city_height(minutes, rise, set);
-  place.x = frame->width * (from + (to - from) * clamp01(since / up));
-  place.y = frame->skyline - (place.height / KAPS_CITY_TOP_AT) * (frame->skyline - frame->top);
-  if (place.y < frame->top) place.y = frame->top;
+  place.x = frame->width * (middle - reach * cos(turn));
+  place.y = frame->skyline - tall * sin(turn) * (is_up ? 1 : 0.6);
   return place;
 }
 
@@ -79,8 +82,9 @@ size_t kaps_city_trains(double second, double along[2]) {
     along[0] = 0;
     return 1;
   }
-  double coming = clamp01((second - KAPS_CITY_TRAIN_COMES) / (KAPS_CITY_TRAIN_ARRIVED - KAPS_CITY_TRAIN_COMES));
-  double next = KAPS_CITY_TRAIN_FAR * (1 - coming) * (1 - coming);
+  double left = KAPS_CITY_TRAIN_ARRIVED - second;
+  double next = second < KAPS_CITY_TRAIN_BRAKES ? KAPS_CITY_TRAIN_FAR - KAPS_CITY_TRAIN_SPEED * second
+                                                : KAPS_CITY_TRAIN_SPEED * left * left / (2 * (KAPS_CITY_TRAIN_ARRIVED - KAPS_CITY_TRAIN_BRAKES));
   if (second >= KAPS_CITY_TRAIN_LEAVE) {
     along[0] = next;
     return 1;
@@ -91,25 +95,27 @@ size_t kaps_city_trains(double second, double along[2]) {
   return 2;
 }
 
-kaps_city_point kaps_city_along_track(double x, double y, double along, double vanish_x, double vanish_y, double rest_y) {
-  double depth = (y - vanish_y) / (rest_y - vanish_y);
-  kaps_city_point point;
-  point.scale = 1 / (1 + along * depth);
-  point.x = vanish_x + (x - vanish_x) * point.scale;
-  point.y = vanish_y + (y - vanish_y) * point.scale;
+kaps_city_solid_point kaps_city_solid(double front_x, double front_y, double zeta, double along, double vanish_x, double vanish_y) {
+  kaps_city_solid_point point;
+  point.w = zeta + along;
+  point.x = vanish_x * point.w + (front_x - vanish_x);
+  point.y = vanish_y * point.w + (front_y - vanish_y);
   return point;
 }
 
 /* --- traffic --- */
 
-double kaps_city_car_along(double seconds, double rest_y, int direction, double head, double vanish_y, double bottom) {
-  const double speed = 0.00012;
-  double rest = 1 / (rest_y - vanish_y);
-  double near = 1 / (bottom + 80 - vanish_y);
-  double far = 1.0 / 110; /* beyond this a car is a dot: it turns back into the loop there */
+kaps_city_point kaps_city_car_place(double seconds, double x, double rest_y, int direction, double head, double vanish_x, double vanish_y, double bottom) {
+  double rest = bottom / (rest_y - vanish_y);
+  double near = bottom / (bottom * 1.17 - vanish_y);
+  double far = 1 / 0.065; /* the far end of the avenue: bottom / (bottom * 0.065) */
   double span = far - near;
-  double at = near + wrap(rest - near + direction * speed * (seconds + head), span);
-  return at / rest - 1;
+  double at = near + wrap(rest - near + direction * KAPS_CITY_CAR_SPEED * (seconds + head), span);
+  kaps_city_point point;
+  point.scale = rest / at;
+  point.x = vanish_x + (x - vanish_x) * point.scale;
+  point.y = vanish_y + (rest_y - vanish_y) * point.scale;
+  return point;
 }
 
 double kaps_city_traffic(double lights) { return 1 - 0.65 * lights; }
