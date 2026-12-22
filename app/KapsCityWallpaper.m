@@ -49,7 +49,8 @@ typedef struct {
 } city_mover;
 
 
-/* Everything one view of the city needs. Loaded when first shown and kept: there is one Home. */
+/* Everything one view of the city needs. Loaded when first shown and kept for as long as
+ * the wallpaper's view lives: the textures are in its drawing context and go with it. */
 typedef struct {
   BOOL loaded;
   const char *folder; /* "portrait" or "landscape" */
@@ -330,6 +331,18 @@ static BOOL load_scene(void) {
   scene->have_snow = load_texture(@"snow.png", AS_PACKED, NO, &scene->snow);
   scene->loaded = YES;
   return YES;
+}
+
+/* A new wallpaper view starts with nothing loaded: what an earlier one loaded was in
+ * its drawing context, and is gone or going with it. */
+static void forget_scenes(void) {
+  for (int i = 0; i < 2; i++) {
+    const char *folder = scenes[i].folder;
+    kaps_json_free(scenes[i].json);
+    memset(&scenes[i], 0, sizeof scenes[i]);
+    scenes[i].folder = folder;
+  }
+  scene = &scenes[0];
 }
 
 /* The chosen pet: one still drawing of it resting on the cushion. "none" has no drawing. */
@@ -936,6 +949,7 @@ static void draw_ticker_at(GLfloat x, GLfloat y, GLfloat from, GLfloat to) {
     layer.drawableProperties = [NSDictionary dictionaryWithObjectsAndKeys:[NSNumber numberWithBool:NO], kEAGLDrawablePropertyRetainedBacking,
                                                                            kEAGLColorFormatRGB565, kEAGLDrawablePropertyColorFormat, nil];
     context = [[EAGLContext alloc] initWithAPI:kEAGLRenderingAPIOpenGLES1];
+    forget_scenes();
     if (context == nil || ![EAGLContext setCurrentContext:context] || !load_scene()) {
       [self release];
       return nil;
@@ -945,6 +959,7 @@ static void draw_ticker_at(GLfloat x, GLfloat y, GLfloat from, GLfloat to) {
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(readSettings) name:KapsWallpaperSettingsDidChangeNotification object:nil];
     [[UIDevice currentDevice] beginGeneratingDeviceOrientationNotifications];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(turned) name:UIDeviceOrientationDidChangeNotification object:nil];
+    [self turned]; /* chosen again while the iPod is on its side: no turn is coming to say so */
   }
   return self;
 }

@@ -6,7 +6,7 @@ Kaps turns an old iPod touch into a small always-on screen of its own: it replac
 
 - **Kaps is the iPod's home screen.** It opens when the iPod boots or unlocks, and the Home button always comes back to it.
 - **Home** shows the time and date over the wallpaper you pick.
-- **Wallpapers.** A gallery of wallpapers, each a small app. Two ship: Still, a picture, and Weather (text), the current weather and 7 days below the clock.
+- **Wallpapers.** A gallery of wallpapers, each a small app. Two ship: Still, a picture, and City, a city seen from a balcony and lit for your city's time of day and weather, with a 7-day forecast that slides up.
 - **Weather.** Pick any city in Settings. Kaps keeps its current conditions, the next 48 hours and 7 days up to date from Open-Meteo, in that city's own time, and keeps the last forecast for when there's no Wi-Fi.
 - **Secure connections.** Kaps brings its own TLS 1.2 and 1.3, since iOS 4 can't talk to modern servers. Settings → Network checks it can reach Open-Meteo and your platform's servers, including the MQTT broker with the iPod's own client certificate.
 - **Power.** The screen stays on while charging, and Kaps dims it in a dark room.
@@ -28,7 +28,7 @@ Weather doesn't touch the platform: the iPod asks Open-Meteo directly.
 1. **Jailbreak the iPod and turn on SSH.** If it's in a bad state, [Recovering the iPod](recovery.md) gets it back to stock iOS 4.2.1 first.
 2. **Set up the Mac and install Kaps.** [Building and installing Kaps](building-and-installing.md) covers the old SDK and linker, the SSH key, and `make install`.
 3. **Unlock the iPod.** Kaps opens. [Using Kaps](using-kaps.md) shows the swipes and screens.
-4. **Pick a city** in System → Settings → Weather, and choose Weather (text) in System → Wallpapers.
+4. **Pick a city** in System → Settings → Weather, and choose City in System → Wallpapers.
 5. **Optional: connect to the platform.** [Connecting Kaps to the platform](connecting-to-the-platform.md) puts the iPod's certificate and config on it, so Settings → Network can check your servers.
 
 ## Every page

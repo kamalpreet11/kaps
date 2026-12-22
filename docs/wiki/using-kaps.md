@@ -32,7 +32,9 @@ From Home, swipe to open a page, and swipe the opposite way or press Home to com
 
 Swipe down from Home. It lists Apps, Gallery, Wallpapers, Settings and Power; Apps and Gallery are greyed out and say "Coming later". Swipe up to go back, and System opens at this list again next time.
 
-**Wallpapers** lists the wallpapers, with a check mark on the one in use. Tap another and Home shows it straight away. **Still** is the picture. **Weather (text)** shows your city's weather below the clock: the city with its own local time, the temperature and condition now, and a line for today and each of the next 6 days with the day, condition, high and low. Until you set a city it tells you where to do it, until the first forecast arrives it says it's waiting, and when its data is more than 3 hours old it says when it was last updated.
+**Wallpapers** lists the wallpapers, with a check mark on the one in use. **Still** is the picture; tap it and Home shows it straight away. **City** is a city seen from a balcony, lit for your weather city's time of day and weather, with its own clock in the sky. Tap City to open its page, where you choose it, pick the pet on the balcony (a cat, a beagle or none) and turn the billboards on or off.
+
+With City on Home, the tab at the bottom of the screen carries your city's name. Tap it and the forecast slides up: what it's like out now, then today and the next 6 days, each with its day, an icon, and its high and low. Tap a day and the scene shows that day's weather for 30 seconds. Tap the tab again to slide the forecast away; it also goes by itself 30 seconds after your last touch. Turn the iPod on its side and the city turns with it. Until the first forecast arrives, the city keeps the iPod's own time.
 
 **Settings** shows Network, Weather (with the chosen city, or "Not set"), **Exit to iOS**, and the Kaps version. Exit to iOS closes Kaps and shows the stock iOS home screen, and Home goes there too until you tap the Kaps icon or restart the iPod.
 

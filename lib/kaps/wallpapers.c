@@ -17,7 +17,6 @@ static const kaps_wallpaper_setting city_settings[] = {
 /* Every wallpaper in the gallery; the first is the default. */
 static const kaps_wallpaper_info wallpapers[] = {
     {"still", "Still", no_services, NULL, 0},
-    {"weather-text", "Weather (text)", weather_only, NULL, 0},
     {"city", "City", weather_only, city_settings, 1},
 };
 

@@ -40,7 +40,7 @@ More services will join them the same way, such as one for MQTT. The design is i
 
 ## Wallpapers
 
-A wallpaper is a small app that fills Home behind the clock. It can read any core service. Weather (text) reads the weather service and lists its numbers; a designed weather wallpaper will read the same service. Still just shows a picture. You choose one in System → Wallpapers. It runs while Kaps is in front and unlocked, even when another page covers Home, and stops when the iPod locks.
+A wallpaper is a small app that fills Home behind the clock. It can read any core service. City reads the weather service and lights its scene for that city's time of day and weather. Still just shows a picture. You choose one in System → Wallpapers. It runs while Kaps is in front and unlocked, even when another page covers Home, and stops when the iPod locks.
 
 ## Talking to the internet
 
