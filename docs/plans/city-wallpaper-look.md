@@ -1,7 +1,7 @@
 ---
 # status: created while the work is live; implemented once every acceptance criterion is ticked;
 # superseded (with superseded_by: <plan>) or rejected (with rejected_reason: <one sentence>) if it is dropped.
-status: created
+status: implemented
 branch: feat/city-wallpaper-look
 tests: affected
 ---
@@ -53,12 +53,12 @@ Tick each box once it is met. The plan can only be marked implemented when every
 - [x] From the master and its plates, one command writes a view's layers and its day, golden hour, blue hour and night previews at the iPod's size, with nothing cropped, and a sheet with the owner's four pictures above them.
 - [x] The moving preview shows the portrait view through a whole day and in each kind of weather, and its rules (sun, moon, light, string lights, clouds, train, traffic, weather codes, forecast taps, billboard panels) pass their tests.
 - [x] With the reference pictures on the Mac, it also writes one sheet with the reference above the preview for all four times of day; without them it skips the sheet and still succeeds.
-- [ ] The owner accepts the look of the block at the iPod's size *(owner)*.
+- [x] The owner accepts the look of the block at the iPod's size *(owner)*.
 - [x] Rendered files go to `build/`; the reference and painted pictures stay outside the repository.
-- [ ] A wallpaper can declare settings; System → Wallpapers opens a page for such a wallpaper where it is chosen and each setting is changed, and the choices survive a relaunch *(owner)*.
+- [x] A wallpaper can declare settings; System → Wallpapers opens a page for such a wallpaper where it is chosen and each setting is changed, and the choices survive a relaunch *(owner)*.
 - [x] The gallery lists City with its pet and billboard settings; an unknown saved choice falls back to the setting's default.
 - [x] The scene's rules in C give the same answers as the preview's for the sun, moon, light, train, traffic, weather, clouds and billboards.
-- [ ] On the iPod the City wallpaper draws both views with OpenGL ES 1.1: the sky with sun, moon, stars and clouds, the clock behind the skyline, the city lit for the hour, the train each minute, traffic, the resting pet and the billboards from its settings, rain, snow and fog, and the forecast strip with the city's name, whose days can be tapped. It hides Home's clock, turns with the iPod, and its measured frame rate is recorded *(owner)*.
+- [x] On the iPod the City wallpaper draws both views with OpenGL ES 1.1: the sky with sun, moon, stars and clouds, the clock behind the skyline, the city lit for the hour, the train each minute, traffic, the resting pet and the billboards from its settings, rain, snow and fog, and the forecast strip with the city's name, whose days can be tapped. It hides Home's clock, turns with the iPod, and its measured frame rate is recorded *(owner)*.
 - [x] An architecture page describes the pipeline, and an ADR records the choice of Blender-rendered layers mixed on the iPod.
 
 ## Test list
@@ -92,3 +92,13 @@ Every criterion, UI or not, has at least one test, written before the code.
 
 - A real blur behind the strip's glass, an unread count for the second billboard (no service provides one yet), and turning the rest of Kaps to landscape.
 - Sun and moon positions from an almanac: the sun follows the clock and the moon's phase comes from the weather service.
+
+## Left for later
+
+The owner accepted the wallpaper as implemented on 2026-12-21, with these known gaps to fix in later plans:
+
+- The first build after a source change sometimes fails at the link step (`_map_error in tls.c.o`) and passes on the next run. The cause is not known.
+- People in the street stand still; only the train and the cars move.
+- Taps on the card and turning the iPod were checked through the developer stand-ins, not by hand. A storm was not watched on the iPod.
+- The frame rate was last measured before the forecast card was added.
+- In fog, a stray patch of the foreground mask stays clear.
