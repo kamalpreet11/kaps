@@ -212,6 +212,17 @@ export function cloudField(seconds, cover, frame, shapes) {
   return field.sort((a, b) => a.depth - b.depth);
 }
 
+// --- the ticker ---------------------------------------------------------------
+
+// A line too long for its box scrolls round and round, with a gap after it; a
+// line that fits stays put. Returns how far the line has moved left, in pixels:
+// draw it that far left of the box's edge, and again one length and a gap later.
+export function marquee(seconds, textWidth, boxWidth, gap = 40, speed = 24) {
+  if (textWidth <= boxWidth || !Number.isFinite(seconds)) return 0;
+  const loop = textWidth + gap;
+  return (((seconds * speed) % loop) + loop) % loop;
+}
+
 // --- the billboards ---------------------------------------------------------
 
 // A billboard is a small lit panel: on the iPod about 24 by 15 pixels, so it

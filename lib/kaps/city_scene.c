@@ -187,6 +187,13 @@ size_t kaps_city_cloud_field(double seconds, double cover, const kaps_city_frame
   return written;
 }
 
+/* --- the ticker --- */
+
+double kaps_city_marquee(double seconds, double text_width, double box_width, double gap, double speed) {
+  if (text_width <= box_width || !isfinite(seconds)) return 0;
+  return wrap(seconds * speed, text_width + gap);
+}
+
 /* --- the billboards --- */
 
 void kaps_city_temperature_colour(double celsius, double out[3]) {

@@ -53,7 +53,7 @@ flowchart LR
 3. The city: the emptied day picture multiplied by the hour's tint. In rain or snow the wet or white version comes in over it first.
 4. The night picture and the string lights, added by how far on they are.
 5. Billboard panels, cars masked to the road, the train, fog, then the balcony again over all of them, and the pet: one still drawing, resting on the cushion.
-6. Rain or snow, then the forecast strip.
+6. Rain or snow, then the forecast strip: a bar of smoked glass with a week of icons, dark enough that white icons read over a sunlit street. Above the bar, to the right of the cushion, is the city's name and under it one line of what it is like out now (the sky, temperature, feels-like, wind, humidity, the day's high and low). The line scrolls round when it is longer than its box and stays put when it fits.
 
 On the iPod a tint is a quad's colour and an add is additive blending. Two things need the chip's second texture unit: the wet and snowy pictures borrow the day picture's cut-out, and the city is drawn again through a mask, the `front` mask to put the balcony back over the train and cars, and the `road` mask turned inside out to put trees and poles back over each car.
 

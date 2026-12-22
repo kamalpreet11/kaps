@@ -219,6 +219,22 @@ test("city scene: weather arrives over seconds, never as a cut", () => {
   assert.equal(scene.approach(1, 0, 2, 0.125), 0.75, "drying goes the other way at the same rate");
 });
 
+test("city scene: a line too long for its box scrolls round and round, and one that fits stays put", () => {
+  assert.equal(scene.marquee(100, 80, 120, 40, 24), 0, "a line that fits does not move");
+  assert.equal(scene.marquee(100, 120, 120, 40, 24), 0);
+  assert.equal(scene.marquee(0, 300, 120, 40, 24), 0, "a long line starts at its beginning");
+  assert.ok(Math.abs(scene.marquee(2, 300, 120, 40, 24) - 48) < 1e-9, "and moves left at a steady speed");
+  assert.ok(Math.abs(scene.marquee(340 / 24 + 1, 300, 120, 40, 24) - 24) < 1e-9, "coming round after its own length and a gap");
+  let last = scene.marquee(0, 300, 120, 40, 24);
+  for (let t = 0.05; t < 60; t += 0.05) {
+    const at = scene.marquee(t, 300, 120, 40, 24);
+    assert.ok(at >= 0 && at < 340, "it never leaves its loop");
+    assert.ok(Math.abs((((at - last) % 340) + 340) % 340 - 1.2) < 1e-6, "and never jumps: each moment moves it the same");
+    last = at;
+  }
+  assert.equal(scene.marquee(NaN, 300, 120, 40, 24), 0);
+});
+
 test("city scene: the temperature billboard is blue when cold and red when hot, with no jumps", () => {
   const cold = scene.temperatureColour(-8);
   const hot = scene.temperatureColour(40);

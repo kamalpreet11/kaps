@@ -156,6 +156,14 @@ typedef struct {
 /* Every cloud in the sky, far ones first. Returns how many were written (at most `max`). */
 size_t kaps_city_cloud_field(double seconds, double cover, const kaps_city_frame *frame, int shapes, kaps_city_cloud *out, size_t max);
 
+/* --- the ticker --- */
+
+/* A line too long for its box scrolls round and round, with a gap after it; a
+ * line that fits stays put. Returns how far the line has moved left, in pixels:
+ * draw it that far left of the box's edge, and again one length and a gap
+ * later. Always 0 or more and under text_width + gap. */
+double kaps_city_marquee(double seconds, double text_width, double box_width, double gap, double speed);
+
 /* --- the billboards --- */
 
 /* The temperature panel's colour: deep blue at freezing, through teal and amber, to red by 35. */
