@@ -61,3 +61,7 @@ tools/vendor/
 
 # Build output
 build/
+
+# Python caches: they hold the full path of the machine they were made on
+__pycache__/
+*.pyc
