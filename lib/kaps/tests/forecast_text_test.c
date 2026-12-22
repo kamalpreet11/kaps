@@ -117,6 +117,24 @@ int main(void) {
   kaps_conditions_text(NULL, NULL, KAPS_UNITS_METRIC, &out);
   expect_str("and nothing before the first forecast", kaps_buf_cstr(&out), "");
 
+  /* A day of the City wallpaper's week. */
+  const long tokyo = 9 * 3600;
+  kaps_om_day day = {.time = 1797865200L /* Tokyo's midnight starting Tuesday 2026-12-22 */, .temperature_max = 10.4, .temperature_min = -0.6};
+  kaps_day_text said;
+  kaps_day_text_of(&day, tokyo, KAPS_UNITS_METRIC, &said);
+  expect_str("a day is named in the city's own time", said.name, "Tue");
+  expect_str("with its high", said.high, "10\xc2\xb0");
+  expect_str("and its low", said.low, "-1\xc2\xb0");
+  kaps_day_text_of(&day, 0, KAPS_UNITS_US, &said);
+  expect_str("a city on UTC is still in Monday at that moment", said.name, "Mon");
+  expect_str("US units give Fahrenheit", said.high, "51\xc2\xb0");
+  expect_str("for the low too", said.low, "31\xc2\xb0");
+  day.temperature_max = kaps_om_missing();
+  day.temperature_min = -0.2;
+  kaps_day_text_of(&day, tokyo, KAPS_UNITS_METRIC, &said);
+  expect_str("a missing temperature shows dashes", said.high, "--");
+  expect_str("and nothing is ever minus nought", said.low, "0\xc2\xb0");
+
   kaps_buf_free(&out);
   free(f);
   free(json);

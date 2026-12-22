@@ -36,7 +36,7 @@ flowchart LR
 | Mix | The lit picture from layers, using only tinted multiplies, adds and alpha, on layers rounded to 8 bits | `tools/wallpaper/city/mix.py` |
 | Scene rules | What the sun, moon, light, string lights, clouds, train, traffic, weather and billboards do at a moment. The same rules and test cases twice | `tools/wallpaper/city/sim/scene.mjs`, `lib/kaps/city_scene.c` |
 | Mac preview | A page that draws a view from its layers with the scene rules, for any time, weather, pet and view. Its small server answers only this Mac's browser and serves only the preview's page and the built layers | `tools/wallpaper/city/sim/` |
-| The view on the iPod | Loads a view's layers and sprite sheets as textures and draws the frame below with OpenGL ES 1.1, from the weather service's sunrise, sunset, moon, weather code, temperature and forecast. Draws the clock, the billboards' faces and the strip with Core Graphics into textures. Turns to the landscape view when the iPod is turned | `app/KapsCityWallpaper.m` |
+| The view on the iPod | Loads a view's layers and sprite sheets as textures and draws the frame below with OpenGL ES 1.1, from the weather service's sunrise, sunset, moon, weather code, temperature and forecast. Draws the clock, the billboards' faces and the forecast card with Core Graphics into textures. Turns to the landscape view when the iPod is turned | `app/KapsCityWallpaper.m` |
 | Block builder | Blender scripts that build one city block and render it as light layers; the first approach, kept as the proof of the mix | `tools/wallpaper/city/build_look.py`, `scene.py` |
 
 ## Data
@@ -54,7 +54,23 @@ flowchart LR
 3. The city: the emptied day picture multiplied by the hour's tint. In rain or snow the wet or white version comes in over it first.
 4. The night picture and the string lights, added by how far on they are.
 5. Billboard panels, cars masked to the road, the train, fog, then the balcony again over all of them, and the pet: one still drawing, resting on the cushion.
-6. Rain or snow, then the forecast card: one card of smoked glass at the bottom of the screen, dark enough that white icons read over a sunlit street. Inside it, with the same padding all round, are a row with the city's name and, beside it on the same line, what it is like out now (the sky, temperature, feels-like, wind, humidity, the day's high and low), then a hairline, then the week's icons. The conditions line scrolls round when it is longer than its box and stays put when it fits. The card runs the screen's width under the pet; in the landscape view, where the cushion sits too low for that, it starts to the right of the cushion. Where the card and its rows go, where each day's icon sits and which day a touch picks are scene rules, shared with the preview.
+6. Rain or snow, then the forecast card's handle, or the card itself when it is open.
+
+## The forecast card
+
+At rest the card is hidden so the scene is left alone. Only its handle shows: a tab of smoked glass standing on the bottom edge of the screen with the city's name on it, cut to the name's width.
+
+A touch on the handle slides the card up from under the edge, with the tab riding on its top. The slide takes about a third of a second and starts and ends gently. The card is smoked glass, dark enough that white text reads over a sunlit street. At its top is what it is like out now (the sky, temperature, feels-like, wind, humidity, the day's high and low), a line that sits in the middle when it fits and scrolls round when it is longer than its box. Under a hairline is the week: each of the seven days, from today, with its day name, an icon, and its high and low in the units chosen in Settings.
+
+A touch on the handle or on the conditions line slides the card back down, and it goes down by itself 30 seconds after the last touch on it.
+
+A tap on a day of the open card shows that day's weather in the scene, with a brighter pill down its column. When the card goes down the scene goes back to today.
+
+In the landscape view the card stands to the right of the pet's cushion. In the upright view there is no room beside the cushion, so the card runs the screen's width and covers the pet while it is open.
+
+Where the card, its tab and its rows sit at any openness, how the slide eases, when it shuts by itself and what a touch picks are scene rules, shared with the preview. What a day says ("Tue", "12°", "4°") comes from `lib/kaps/forecast_text.c`.
+
+The iPod draws the card's picture, tab and week and all, only when what it says changes. Sliding moves that one picture, and the part under the screen's bottom edge is not seen. The conditions line is its own picture, drawn over the card each frame.
 
 On the iPod a tint is a quad's colour and an add is additive blending. Two things need the chip's second texture unit: the wet and snowy pictures borrow the day picture's cut-out, and the city is drawn again through a mask, the `front` mask to put the balcony back over the train and cars, and the `road` mask turned inside out to put trees and poles back over each car.
 
@@ -77,7 +93,7 @@ Measured on the iPod touch 2G in a developer build: each full-screen blended lay
 A developer build (`make install DEV=1`) can be driven from the Mac over SSH:
 
 - `make reload` swaps in a new build and reopens Kaps without restarting SpringBoard, so the iPod stays unlocked.
-- `kaps-notify dev.kaps.city <number>` shows another moment: the minute of the day, plus 10000 times one more than the weather kind, plus 1000000 times one more than a tapped forecast day. 0 goes back to the real moment.
+- `kaps-notify dev.kaps.city <number>` shows another moment: the minute of the day, plus 10000 times one more than the weather kind, plus 1000000 times a touch on the card: 1 to 7 open the card and tap that day (1 is today), 8 only opens the card, 9 shuts it. 0 goes back to the real moment.
 - `kaps-notify dev.kaps.city.turn 1` (or 2) stands in for turning the iPod to landscape, 3 holds it upright, 0 follows the iPod again.
 - A view that can't load leaves its reason in `/var/mobile/Library/Caches/kaps-city-error.txt`, and the measured speed is in `kaps-city-speed.txt` beside it.
 

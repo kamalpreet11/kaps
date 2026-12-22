@@ -56,10 +56,9 @@ typedef struct {
   kaps_json *json;    /* kept for the pets' places, read when the pet changes */
   /* Where the strip and the clock sit in this view. */
   GLfloat clock_size, clock_tall, clock_base;
-  kaps_city_card card; /* the forecast card: where it is and where its rows are */
-  GLfloat name_w;      /* how wide the city's name came out, so the ticker starts after it */
-  GLfloat name_base;   /* the line the name's letters stand on, down from the card's top: the ticker stands on it too */
-  GLfloat ticker_rise; /* how far the ticker's letters rise above the line they stand on */
+  kaps_city_card card; /* the forecast card when open: where it is and where its rows are */
+  double pet_right;    /* where the pets' drawings end: the card stands beside them where it can */
+  double name_w;       /* how wide the city's name is drawn on the card's tab */
   GLfloat width, height, skyline, vanish_x, vanish_y;
   kaps_city_times times;
   city_texture colour, lights, strings, front, road, rain, snow, movers, clouds, pet, sky;
@@ -96,8 +95,9 @@ typedef struct {
 static city_scene scenes[2] = {{.folder = "portrait"}, {.folder = "landscape"}};
 static city_scene *scene = &scenes[0]; /* the view being shown */
 
-/* The forecast card: glass holding the city's name and the ticker over a week of icons. */
+/* The forecast card: glass holding the city's name and the ticker, and a week that slides up. */
 #define STRIP_DAYS 7
+#define NAME_SIZE 15 /* the city's name on the card's tab */
 static GLfloat slot_x(int day);
 
 static NSString *scene_file(NSString *name) {
@@ -239,7 +239,9 @@ static BOOL load_description(void) {
     if (box.x + box.w > pet_right) pet_right = box.x + box.w;
     if (box.y + box.h > pet_bottom) pet_bottom = box.y + box.h;
   }
-  scene->card = kaps_city_card_of(scene->width, scene->height, pet_right, pet_bottom);
+  (void)pet_bottom;
+  scene->pet_right = pet_right;
+  scene->card = kaps_city_card_of(scene->width, scene->height, pet_right, scene->name_w, 1);
   /* The clock is big and stands high: the tallest towers cross only its foot. */
   scene->clock_size = wide ? 68 : 74;
   scene->clock_tall = wide ? 1.45f : 1.7f;
@@ -767,76 +769,115 @@ static void icon(CGContextRef c, kaps_city_weather_kind kind, CGFloat x, CGFloat
   }
 }
 
-/* The card's picture: smoked glass holding the city's name, a hairline, a week of icons and a
- * brighter pill on the day shown. The ticker is drawn over it each frame, beside the name. */
-static void make_strip(const kaps_city_weather_kind kinds[STRIP_DAYS], int days, int shown, NSString *city) {
+/* The card's outline: a round-cornered box `w` by `h` with the tab as a bump in the middle of its top edge. */
+static void card_outline(CGContextRef c, CGFloat w, CGFloat h, CGFloat tab_w, CGFloat tab_h, CGFloat inset) {
+  const CGFloat x = inset, y = tab_h + inset, right = w - inset, bottom = tab_h + h - inset, r = 16 - inset;
+  const CGFloat from = (w - tab_w) / 2 + inset, to = (w + tab_w) / 2 - inset, top = inset, fillet = 6, round = 11;
+  CGContextBeginPath(c);
+  CGContextMoveToPoint(c, x + r, y);
+  CGContextAddLineToPoint(c, from - fillet, y);
+  CGContextAddArcToPoint(c, from, y, from, y - fillet, fillet);
+  CGContextAddArcToPoint(c, from, top, from + round, top, round);
+  CGContextAddArcToPoint(c, to, top, to, top + round, round);
+  CGContextAddLineToPoint(c, to, y - fillet);
+  CGContextAddArcToPoint(c, to, y, to + fillet, y, fillet);
+  CGContextAddArcToPoint(c, right, y, right, y + r, r);
+  CGContextAddArcToPoint(c, right, bottom, right - r, bottom, r);
+  CGContextAddArcToPoint(c, x, bottom, x, bottom - r, r);
+  CGContextAddArcToPoint(c, x, y, x + r, y, r);
+  CGContextClosePath(c);
+}
+
+/* `text` with its middle at `x`, `y`. */
+static void draw_centred(const char *text, UIFont *font, CGFloat x, CGFloat y) {
+  NSString *words = [NSString stringWithUTF8String:text];
+  if ([words length] == 0) return;
+  const CGSize size = [words sizeWithFont:font];
+  [words drawAtPoint:CGPointMake(roundf(x - size.width / 2), roundf(y - font.lineHeight / 2)) withFont:font];
+}
+
+/* The card's picture: smoked glass, dark enough that white text reads over a sunlit street, with a
+ * gloss across its top and a bright rim. The tab on its top edge holds the city's name; under it are a
+ * hairline and the week, with a brighter pill down the column of the day shown. Each frame the picture
+ * is drawn as far up from under the screen as the card has slid, and the ticker over it. */
+static void make_strip(const kaps_city_weather_kind kinds[STRIP_DAYS], const kaps_day_text said[STRIP_DAYS], int days, int shown, NSString *city) {
   uint8_t *pixels;
   CGContextRef c = make_bitmap(&pixels);
   if (c == NULL) return;
+  /* The tab is cut to the city's name. A very long name is cut short with dots. */
+  UIFont *font = [UIFont boldSystemFontOfSize:NAME_SIZE];
+  scene->name_w = [city length] > 0 ? ceilf([city sizeWithFont:font].width) : 0;
+  scene->card = kaps_city_card_of(scene->width, scene->height, scene->pet_right, scene->name_w, 1);
   const kaps_city_card *card = &scene->card;
-  const CGFloat w = (CGFloat)card->w, h = (CGFloat)card->h, pad = (CGFloat)card->pad;
-  const CGFloat head = (CGFloat)(card->head_y - card->y), rule = (CGFloat)(card->rule_y - card->y);
-  const CGFloat icons = (CGFloat)(card->icons_y - card->y), icons_h = (CGFloat)card->icons_h, mid = icons + icons_h / 2;
-  const CGFloat corner = 18;
+  const CGFloat w = (CGFloat)card->w, h = (CGFloat)card->h, pad = (CGFloat)card->pad, tab_w = (CGFloat)card->tab_w, tab_h = (CGFloat)card->tab_h;
   /* Drawn as UIKit draws: rows counted down from the top. */
   CGContextTranslateCTM(c, 0, SHEET);
   CGContextScaleCTM(c, 1, -1);
   UIGraphicsPushContext(c);
-  /* The glass: dark enough that white icons read over a sunlit street, with a gloss across
-   * its upper part and a bright rim. */
-  round_rect(c, 0, 0, w, h, corner);
+  /* The glass. */
+  card_outline(c, w, h, tab_w, tab_h, 0);
   CGContextSetRGBFillColor(c, 0.05f, 0.07f, 0.14f, 0.62f);
   CGContextFillPath(c);
   CGContextSaveGState(c);
-  round_rect(c, 0, 0, w, h, corner);
+  card_outline(c, w, h, tab_w, tab_h, 0);
   CGContextClip(c);
   CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
   const CGFloat gloss[] = {1, 1, 1, 0.18f, 1, 1, 1, 0.04f, 1, 1, 1, 0.0f};
-  const CGFloat stops[] = {0, 0.40f, 0.44f};
+  const CGFloat stops[] = {0, 0.9f, 1};
   CGGradientRef shine = CGGradientCreateWithColorComponents(space, gloss, stops, 3);
-  CGContextDrawLinearGradient(c, shine, CGPointMake(0, 0), CGPointMake(0, h), 0);
+  CGContextDrawLinearGradient(c, shine, CGPointMake(0, 0), CGPointMake(0, tab_h + 20), 0);
   CGGradientRelease(shine);
   CGColorSpaceRelease(space);
   CGContextRestoreGState(c);
-  round_rect(c, 0.5f, 0.5f, w - 1, h - 1, corner - 0.5f);
+  card_outline(c, w, h, tab_w, tab_h, 0.5f);
   CGContextSetRGBStrokeColor(c, 1, 1, 1, 0.60f);
   CGContextSetLineWidth(c, 0.8f);
   CGContextStrokePath(c);
-  /* The city's name, in its row. A very long name is cut short with dots so the ticker keeps its room. */
-  UIFont *font = [UIFont boldSystemFontOfSize:15];
-  scene->name_w = 0;
-  scene->name_base = head + ((CGFloat)card->head_h - font.lineHeight) / 2 + font.ascender;
+  /* The handle: the city's name on the tab. */
   if ([city length] > 0) {
-    const CGFloat most = (w - 2 * pad) * 0.5f;
-    const CGSize size = [city sizeWithFont:font forWidth:most lineBreakMode:UILineBreakModeTailTruncation];
     CGContextSaveGState(c);
     CGContextSetShadowWithColor(c, CGSizeMake(0, 1), 2, [UIColor colorWithWhite:0 alpha:0.6f].CGColor);
     [[UIColor colorWithWhite:1 alpha:0.98f] set];
-    [city drawAtPoint:CGPointMake(pad, scene->name_base - font.ascender) forWidth:most withFont:font lineBreakMode:UILineBreakModeTailTruncation];
+    const CGRect row = CGRectMake((w - tab_w) / 2 + 12, roundf((tab_h - font.lineHeight) / 2 + 1), tab_w - 24, font.lineHeight);
+    [city drawInRect:row withFont:font lineBreakMode:UILineBreakModeTailTruncation alignment:UITextAlignmentCenter];
     CGContextRestoreGState(c);
-    scene->name_w = ceilf(size.width);
   }
-  /* The hairline between the rows. */
+
+  /* What the card holds, in rows counted from the card's top. */
+  CGContextTranslateCTM(c, 0, tab_h - (CGFloat)card->y);
+  /* The hairline over the week. */
   CGContextSetRGBFillColor(c, 1, 1, 1, 0.18f);
-  CGContextFillRect(c, CGRectMake(pad, floorf(rule), w - 2 * pad, 1));
-  /* The pill on the day being shown. */
-  round_rect(c, slot_x(shown) - 19, icons, 38, icons_h, icons_h / 2);
-  CGContextSetRGBFillColor(c, 1, 1, 1, 0.26f);
+  CGContextFillRect(c, CGRectMake(pad, floorf((CGFloat)card->rule_y), w - 2 * pad, 1));
+  /* The pill down the column of the day being shown. */
+  const CGFloat week = (CGFloat)card->week_y, week_h = (CGFloat)card->week_h;
+  round_rect(c, slot_x(shown) - 19, week, 38, week_h, 10);
+  CGContextSetRGBFillColor(c, 1, 1, 1, 0.20f);
   CGContextFillPath(c);
-  round_rect(c, slot_x(shown) - 18.5f, icons + 0.5f, 37, icons_h - 1, (icons_h - 1) / 2);
-  CGContextSetRGBStrokeColor(c, 1, 1, 1, 0.75f);
+  round_rect(c, slot_x(shown) - 18.5f, week + 0.5f, 37, week_h - 1, 9.5f);
+  CGContextSetRGBStrokeColor(c, 1, 1, 1, 0.70f);
+  CGContextSetLineWidth(c, 0.8f);
   CGContextStrokePath(c);
-  /* The week's icons. */
-  CGContextSetRGBStrokeColor(c, 1, 1, 1, 1);
-  CGContextSetRGBFillColor(c, 1, 1, 1, 1);
-  CGContextSetLineWidth(c, 1.5f);
+  /* Each day: its name, icon, high and low. */
   CGContextSetLineCap(c, kCGLineCapRound);
   CGContextSetLineJoin(c, kCGLineJoinRound);
   CGContextSetShadowWithColor(c, CGSizeMake(0, 1), 1.5f, [UIColor colorWithWhite:0 alpha:0.55f].CGColor);
-  for (int day = 0; day < days; day++) icon(c, kinds[day], slot_x(day), mid);
+  UIFont *small = [UIFont systemFontOfSize:10], *bold = [UIFont boldSystemFontOfSize:11], *plain = [UIFont systemFontOfSize:11];
+  for (int day = 0; day < days; day++) {
+    const CGFloat x = slot_x(day);
+    [[UIColor colorWithWhite:1 alpha:0.8f] set];
+    draw_centred(said[day].name, small, x, (CGFloat)card->names_y);
+    CGContextSetRGBStrokeColor(c, 1, 1, 1, 1);
+    CGContextSetRGBFillColor(c, 1, 1, 1, 1);
+    CGContextSetLineWidth(c, 1.5f);
+    icon(c, kinds[day], x, (CGFloat)card->icons_y);
+    [[UIColor colorWithWhite:1 alpha:0.98f] set];
+    draw_centred(said[day].high, bold, x, (CGFloat)card->highs_y);
+    [[UIColor colorWithWhite:1 alpha:0.66f] set];
+    draw_centred(said[day].low, plain, x, (CGFloat)card->lows_y);
+  }
   UIGraphicsPopContext();
   CGContextRelease(c);
-  make_texture(pixels, (size_t)ceilf(w), (size_t)ceilf(h), AS_CUTOUT, NO, &scene->strip);
+  make_texture(pixels, (size_t)ceilf(w), (size_t)ceilf(tab_h + h), AS_CUTOUT, NO, &scene->strip);
   free(pixels);
 }
 
@@ -849,7 +890,6 @@ static void make_ticker(NSString *line) {
   const CGSize size = [line sizeWithFont:font];
   scene->ticker_w = fminf(SHEET, ceilf(size.width) + 4);
   scene->ticker_h = ceilf(size.height) + 3;
-  scene->ticker_rise = font.ascender;
   CGContextTranslateCTM(c, 0, SHEET);
   CGContextScaleCTM(c, 1, -1);
   UIGraphicsPushContext(c);
@@ -878,6 +918,7 @@ static void draw_ticker_at(GLfloat x, GLfloat y, GLfloat from, GLfloat to) {
 - (void)readSettings;
 - (void)turned;
 - (void)measureSpeed;
+- (void)slideWeek:(BOOL)opening at:(CFAbsoluteTime)wall;
 @end
 
 @implementation KapsCityWallpaperView
@@ -957,19 +998,34 @@ static void draw_ticker_at(GLfloat x, GLfloat y, GLfloat from, GLfloat to) {
   [self readSettings];
 }
 
-/* A tap on a day of the strip shows that day's forecast for 30 seconds. */
+/* The card sets off toward open or shut from wherever it is now. Shut, the scene goes back to today. */
+- (void)slideWeek:(BOOL)opening at:(CFAbsoluteTime)wall {
+  drawerFrom = kaps_city_drawer(drawerFrom, drawerOpening, wall - drawerAt);
+  drawerOpening = opening;
+  drawerAt = wall;
+  cardTouchedAt = wall;
+  if (!opening) tappedDay = -1;
+}
+
+/* A tap on the card's tab, the city's name at the bottom of the screen, slides the card up or back
+ * down; a tap on a day of the open card shows that day's forecast for 30 seconds. */
 - (void)touchesEnded:(NSSet *)touches withEvent:(UIEvent *)event {
   CGPoint at = [[touches anyObject] locationInView:self];
   /* In landscape the scene is drawn turned, so the touch is turned back. */
   if (turn == 1) at = CGPointMake(at.y, self.bounds.size.width - at.x);
   if (turn == -1) at = CGPointMake(self.bounds.size.height - at.y, at.x);
-  const int day = kaps_city_card_day_at(&scene->card, at.x, at.y, STRIP_DAYS);
-  if (day < 0) {
+  const CFAbsoluteTime wall = CFAbsoluteTimeGetCurrent();
+  const kaps_city_card card =
+      kaps_city_card_of(scene->width, scene->height, scene->pet_right, scene->name_w, kaps_city_drawer(drawerFrom, drawerOpening, wall - drawerAt));
+  const int day = kaps_city_card_day_at(&card, at.x, at.y, STRIP_DAYS);
+  if (day >= 0) {
+    tappedDay = day;
+    tappedAt = cardTouchedAt = wall;
+  } else if (kaps_city_card_tab_at(&card, at.x, at.y)) {
+    [self slideWeek:!drawerOpening at:wall];
+  } else {
     [super touchesEnded:touches withEvent:event];
-    return;
   }
-  tappedDay = day;
-  tappedAt = CFAbsoluteTimeGetCurrent();
 }
 
 /* The drawing surface is made once the view has its size. */
@@ -1061,19 +1117,31 @@ static void draw_ticker_at(GLfloat x, GLfloat y, GLfloat from, GLfloat to) {
   if (forecast != NULL && forecast->current.weather_code != KAPS_OM_NO_CODE) kind = kaps_city_weather_kind_of(forecast->current.weather_code);
 #ifdef KAPS_DEV
   if (dev_moment() % 1000000 >= 10000) kind = (kaps_city_weather_kind)((dev_moment() % 1000000 / 10000 - 1) % KAPS_CITY_WEATHER_KINDS);
-  /* The millions place stands in for a tap on the strip: one more than the day. */
+  /* The millions place stands in for touches on the card: 1 to 7 open the week and tap that day,
+   * 8 only opens the week, 9 shuts it, and 0 goes back to today. */
   if ((int)(dev_moment() / 1000000) != devTap) {
     devTap = (int)(dev_moment() / 1000000);
-    tappedDay = devTap - 1;
-    tappedAt = wall;
+    if (devTap == 9 && drawerOpening) [self slideWeek:NO at:wall];
+    if (devTap >= 1 && devTap <= 8 && !drawerOpening) [self slideWeek:YES at:wall];
+    tappedDay = devTap >= 1 && devTap <= 7 ? devTap - 1 : -1;
+    tappedAt = cardTouchedAt = wall;
   }
 #endif
-  /* The week on the strip: today as it is now, then each day's forecast. A tapped day shows for 30 seconds. */
+  /* An open week shuts by itself 30 seconds after the last touch on the card. */
+  if (wall < cardTouchedAt) cardTouchedAt = wall; /* the clock was set back */
+  if (drawerOpening && kaps_city_drawer_timed_out(wall - cardTouchedAt)) [self slideWeek:NO at:wall];
+  /* The week on the card: today as it is now, then each day's forecast. A tapped day shows for 30 seconds. */
   kaps_city_weather_kind week[STRIP_DAYS];
+  kaps_day_text said[STRIP_DAYS];
   int days = 1;
   week[0] = kind;
+  strcpy(said[0].name, "");
+  strcpy(said[0].high, "--");
+  strcpy(said[0].low, "--");
   if (forecast != NULL && today != NULL) {
+    kaps_day_text_of(today, forecast->utc_offset, weather.units, &said[0]);
     for (const kaps_om_day *day = today + 1; day < forecast->days + forecast->day_count && days < STRIP_DAYS; day++) {
+      kaps_day_text_of(day, forecast->utc_offset, weather.units, &said[days]);
       week[days++] = day->weather_code == KAPS_OM_NO_CODE ? KAPS_CITY_CLOUDY : kaps_city_weather_kind_of(day->weather_code);
     }
   }
@@ -1367,20 +1435,30 @@ static void draw_ticker_at(GLfloat x, GLfloat y, GLfloat from, GLfloat to) {
     end_shapes();
   }
 
-  /* 12. The forecast strip, on top of everything. Its picture is redrawn only when it changes. */
+  /* 12. The forecast card, on top of everything. Its picture is redrawn only when what it says changes;
+   * sliding it only moves the picture, and what is under the screen's bottom edge is not seen. */
   unsigned int state = (unsigned int)shown + 8u * (unsigned int)days + 97u * (unsigned int)[weather.city hash];
-  for (int day = 0; day < days; day++) state = state * 31u + (unsigned int)week[day];
+  for (int day = 0; day < days; day++) {
+    state = state * 31u + (unsigned int)week[day];
+    for (const char *p = said[day].name; *p; p++) state = state * 31u + (unsigned char)*p;
+    for (const char *p = said[day].high; *p; p++) state = state * 31u + (unsigned char)*p;
+    for (const char *p = said[day].low; *p; p++) state = state * 31u + (unsigned char)*p;
+  }
   if (state != stripState || scene->strip.name == 0) {
-    make_strip(week, days, shown, weather.city);
+    make_strip(week, said, days, shown, weather.city);
     stripState = state;
   }
   glColor4f(1, 1, 1, 1);
-  const kaps_city_card *card = &scene->card;
-  const city_rect strip_on = {0, 0, ceilf((GLfloat)card->w), ceilf((GLfloat)card->h)};
-  const city_rect strip_at = {(GLfloat)card->x, (GLfloat)card->y, strip_on.w, strip_on.h};
-  draw_sprite(&scene->strip, strip_on, strip_at);
+  const double open = kaps_city_drawer(drawerFrom, drawerOpening, wall - drawerAt);
+  const kaps_city_card card_now = kaps_city_card_of(scene->width, scene->height, scene->pet_right, scene->name_w, open);
+  const kaps_city_card *card = &card_now;
+  /* Whole pixels, so the glass's rim stays sharp while it slides. */
+  const GLfloat card_top = roundf((GLfloat)card->y), tab_h = (GLfloat)card->tab_h;
+  const city_rect strip_on = {0, 0, ceilf((GLfloat)card->w), ceilf(tab_h + (GLfloat)card->h)};
+  draw_sprite(&scene->strip, strip_on, (city_rect){(GLfloat)card->x, card_top - tab_h, strip_on.w, strip_on.h});
 
-  /* 13. Beside the city's name, what it is like out now: a line that scrolls when it is longer than its box. */
+  /* 13. At the top of the card, what it is like out now: a line that sits in the middle when it fits and
+   * scrolls when it is longer than its box. */
   static double worded = -100; /* the words are put together every few seconds, not every frame */
   if (tickerState == 0 || scene->ticker.name == 0 || wall - worded >= 5 || wall < worded) {
     worded = wall;
@@ -1388,18 +1466,21 @@ static void draw_ticker_at(GLfloat x, GLfloat y, GLfloat from, GLfloat to) {
     kaps_buf_init(&line);
     NSString *words = kaps_conditions_text(forecast, today, weather.units, &line) == 0 ? [NSString stringWithUTF8String:kaps_buf_cstr(&line)] : nil;
     kaps_buf_free(&line);
-    const unsigned int said = [words length] > 0 ? (unsigned int)[words hash] | 1u : 0;
-    if (said != 0 && (said != tickerState || scene->ticker.name == 0)) make_ticker(words);
-    tickerState = said;
+    const unsigned int said_now = [words length] > 0 ? (unsigned int)[words hash] | 1u : 0;
+    if (said_now != 0 && (said_now != tickerState || scene->ticker.name == 0)) make_ticker(words);
+    tickerState = said_now;
   }
-  if (tickerState != 0 && scene->ticker.name != 0) {
-    /* Beside the name, in the same row, as far as the card's padding. */
-    const GLfloat from = (GLfloat)(card->x + card->pad) + (scene->name_w > 0 ? scene->name_w + 10 : 0), to = (GLfloat)(card->x + card->w - card->pad);
-    const GLfloat y = roundf((GLfloat)card->y + scene->name_base - scene->ticker_rise); /* on the same line as the name */
-    const GLfloat gap = 36;
-    const GLfloat moved = (GLfloat)kaps_city_marquee(wall, scene->ticker_w, to - from, gap, 22);
-    draw_ticker_at(from - moved, y, from, to);
-    if (scene->ticker_w > to - from) draw_ticker_at(from - moved + scene->ticker_w + gap, y, from, to);
+  if (tickerState != 0 && scene->ticker.name != 0 && open > 0) {
+    const GLfloat from = (GLfloat)(card->x + card->pad), to = (GLfloat)(card->x + card->w - card->pad);
+    const GLfloat y = card_top + roundf((GLfloat)(card->line_y - card->y) + ((GLfloat)card->line_h - (scene->ticker_h - 3)) / 2);
+    if (scene->ticker_w <= to - from) {
+      draw_ticker_at(roundf((from + to - scene->ticker_w) / 2), y, from, to);
+    } else {
+      const GLfloat gap = 36;
+      const GLfloat moved = (GLfloat)kaps_city_marquee(wall, scene->ticker_w, to - from, gap, 22);
+      draw_ticker_at(from - moved, y, from, to);
+      draw_ticker_at(from - moved + scene->ticker_w + gap, y, from, to);
+    }
   }
 
   glBindRenderbufferOES(GL_RENDERBUFFER_OES, colorbuffer);

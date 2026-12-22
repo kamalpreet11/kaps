@@ -20,7 +20,7 @@
 <canvas id="screen"></canvas>
 <div class="panel">
   <h1>City wallpaper preview</h1>
-  <p>The same layers and the same steps the iPod will use: tint, add, cut-out. Tap a day on the strip to see its forecast for 30 seconds.</p>
+  <p>The same layers and the same steps the iPod will use: tint, add, cut-out. Tap the city's name at the bottom to slide the forecast up; tap a day to see its forecast. It slides back after 30 seconds.</p>
   <label>Time of day <span class="value" id="clock"></span></label>
   <input id="time" type="range" min="0" max="1439" value="780">
   <div class="row">
@@ -273,8 +273,37 @@ const pill = (ctx, x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect(x, y, w, h
 // In landscape the strip is slimmer and lower, so it stays clear of the cat's cushion.
 // The forecast card: under the pet, or beside its cushion where there is no room under it.
 const petEnds = Object.values(pets).reduce((ends, pet) => (pet.sleep ? { right: Math.max(ends.right, pet.sleep.box[2] * toScreen), bottom: Math.max(ends.bottom, pet.sleep.box[3] * toScreen) } : ends), { right: 0, bottom: 0 });
-const CARD = scene.card(W, H, petEnds);
-const slot = (i) => scene.cardSlot(CARD, i);
+const NAME_FONT = 'bold 15px "Helvetica Neue", sans-serif';
+const nameWide = (() => { const c = sheet(1, 1).getContext("2d"); c.font = NAME_FONT; return c.measureText(city).width; })();
+const cardAt = (open) => scene.card(W, H, petEnds, nameWide, open);
+// The week slides open and shut: where it set off from, which way, and when.
+const drawer = { from: params.has("open") || params.has("day") ? 1 : 0, opening: params.has("open") || params.has("day"), at: -100, touched: 0 };
+const openness = (wall) => scene.drawer(drawer.from, drawer.opening, wall - drawer.at);
+function slide(opening, wall) {
+  drawer.from = openness(wall);
+  drawer.opening = opening;
+  drawer.at = wall;
+  drawer.touched = wall;
+  if (!opening) tapped = null;
+}
+// The card's outline: a round-cornered box with the tab as a bump on its top edge.
+function cardOutline(g, c, inset = 0) {
+  const x = c.x + inset, y = c.y + inset, w = c.w - inset * 2, h = c.h - inset * 2, r = 16 - inset;
+  const left = c.tab.x + inset, right = c.tab.x + c.tab.w - inset, top = c.tab.y + inset, fillet = 6, round = 11;
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.lineTo(left - fillet, y);
+  g.arcTo(left, y, left, y - fillet, fillet);
+  g.arcTo(left, top, left + round, top, round);
+  g.arcTo(right, top, right, top + round, round);
+  g.lineTo(right, y - fillet);
+  g.arcTo(right, y, right + fillet, y, fillet);
+  g.arcTo(x + w, y, x + w, y + r, r);
+  g.arcTo(x + w, y + h, x + w - r, y + h, r);
+  g.arcTo(x, y + h, x, y + h - r, r);
+  g.arcTo(x, y, x + r, y, r);
+  g.closePath();
+}
 
 function icon(ctx, kind, x, y) {
   ctx.save();
@@ -351,62 +380,91 @@ function drawClock(ctx, minutes) {
   if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
 }
 
-function drawPanel(ctx, minutes, kinds, shown) {
+function drawPanel(ctx, minutes, kinds, shown, open) {
   // One card of smoked glass, dark enough that white icons read over a sunlit street, with a gloss
-  // across its upper part and a bright rim.
-  const box = { x: CARD.x, y: CARD.y, w: CARD.w, h: CARD.h };
-  const outline = (g, inset = 0) => pill(g, box.x + inset, box.y + inset, box.w - inset * 2, box.h - inset * 2, 18 - inset);
-  glass(ctx, box, (g) => { outline(g); g.fillStyle = "#fff"; g.fill(); });
-  outline(ctx);
+  // across its top and a bright rim. Its tab is part of the glass; shut, the tab is all that shows.
+  const CARD = cardAt(open);
+  const box = { x: CARD.x, y: CARD.tab.y, w: CARD.w, h: CARD.h + CARD.tab.h };
+  glass(ctx, box, (g) => { cardOutline(g, CARD); g.fillStyle = "#fff"; g.fill(); });
+  cardOutline(ctx, CARD);
   ctx.fillStyle = "rgba(13,18,36,0.62)";
   ctx.fill();
-  const gloss = ctx.createLinearGradient(0, box.y, 0, box.y + box.h);
+  const gloss = ctx.createLinearGradient(0, CARD.tab.y, 0, CARD.y + 20);
   gloss.addColorStop(0, "rgba(255,255,255,0.18)");
-  gloss.addColorStop(0.4, "rgba(255,255,255,0.04)");
-  gloss.addColorStop(0.44, "rgba(255,255,255,0)");
+  gloss.addColorStop(0.9, "rgba(255,255,255,0.04)");
+  gloss.addColorStop(1, "rgba(255,255,255,0)");
   ctx.fillStyle = gloss;
   ctx.fill();
-  outline(ctx, 0.5);
+  cardOutline(ctx, CARD, 0.5);
   ctx.strokeStyle = "rgba(255,255,255,0.6)";
   ctx.lineWidth = 0.8;
   ctx.stroke();
 
-  // The city's name and, beside it on the same line, what it is like out now: a line that scrolls when it is longer than its box.
-  const left = CARD.x + CARD.pad, right = CARD.x + CARD.w - CARD.pad;
-  const base = CARD.headY + CARD.headH - 4;
-  ctx.textAlign = "left";
+  // The handle: the city's name on the tab.
+  const left = CARD.x + CARD.pad, right = CARD.x + CARD.w - CARD.pad, mid = CARD.x + CARD.w / 2;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
   ctx.shadowColor = "rgba(0,0,0,0.6)";
   ctx.shadowBlur = 2;
   ctx.fillStyle = "rgba(255,255,255,0.98)";
-  ctx.font = 'bold 15px "Helvetica Neue", sans-serif';
-  ctx.fillText(city, left, base, (right - left) * 0.5);
-  const nameWide = Math.min(ctx.measureText(city).width, (right - left) * 0.5);
+  ctx.font = NAME_FONT;
+  ctx.fillText(city, mid, CARD.tab.y + CARD.tab.h / 2 + 1.5, CARD.tab.w - 24);
+  // What it is like out now: a line that sits in the middle when it fits and scrolls when it is longer than its box.
   const names = { clear: "Clear", partly: "Partly cloudy", cloudy: "Overcast", fog: "Fog", rain: "Rain", storm: "Thunderstorm", snow: "Snow" };
   const warmth = Number(document.getElementById("temp").value);
   const line = `${names[kinds[0]]} \u00b7 ${warmth}\u00b0C \u00b7 Feels ${warmth - 3}\u00b0 \u00b7 Wind 12 km/h \u00b7 Humidity 64% \u00b7 High ${warmth + 4}\u00b0 \u00b7 Low ${warmth - 5}\u00b0`;
   ctx.font = '12px "Helvetica Neue", sans-serif';
-  const wide = ctx.measureText(line).width;
-  const from = left + nameWide + 10, gap = 36;
-  const moved = scene.marquee(wallNow(), wide, right - from, gap, 22);
+  const wide = ctx.measureText(line).width, room = right - left, gap = 36;
+  const base = CARD.lineY + CARD.lineH / 2;
   ctx.save();
   ctx.beginPath();
-  ctx.rect(from, CARD.headY - 2, right - from, CARD.headH + 4);
+  ctx.rect(left, CARD.lineY - 2, room, CARD.lineH + 4);
   ctx.clip();
-  ctx.fillText(line, from - moved, base);
-  if (wide > right - from) ctx.fillText(line, from - moved + wide + gap, base);
+  if (wide <= room) ctx.fillText(line, mid, base);
+  else {
+    const moved = scene.marquee(wallNow(), wide, room, gap, 22);
+    ctx.textAlign = "left";
+    ctx.fillText(line, left - moved, base);
+    ctx.fillText(line, left - moved + wide + gap, base);
+  }
   ctx.restore();
   ctx.shadowBlur = 0;
 
-  // The hairline between the rows, then the week: a brighter pill on the day being shown, and the icons.
+  // The week: a hairline, a brighter pill down the column of the day being shown, and per day its
+  // name, icon, high and low.
+  const slot = (i) => scene.cardSlot(CARD, i);
   ctx.fillStyle = "rgba(255,255,255,0.18)";
   ctx.fillRect(left, Math.floor(CARD.ruleY), right - left, 1);
-  const chosen = { x: slot(shown) - 19, y: CARD.iconsY, w: 38, h: CARD.iconsH };
-  glass(ctx, chosen, (g) => { pill(g, chosen.x, chosen.y, chosen.w, chosen.h, chosen.h / 2); g.fillStyle = "#fff"; g.fill(); }, 2.4);
-  pill(ctx, chosen.x + 0.5, chosen.y + 0.5, chosen.w - 1, chosen.h - 1, chosen.h / 2 - 0.5);
-  ctx.strokeStyle = "rgba(255,255,255,0.75)";
+  const chosen = { x: slot(shown) - 19, y: CARD.weekY, w: 38, h: CARD.weekH };
+  pill(ctx, chosen.x, chosen.y, chosen.w, chosen.h, 10);
+  ctx.fillStyle = "rgba(255,255,255,0.2)";
+  ctx.fill();
+  pill(ctx, chosen.x + 0.5, chosen.y + 0.5, chosen.w - 1, chosen.h - 1, 9.5);
+  ctx.strokeStyle = "rgba(255,255,255,0.7)";
+  ctx.lineWidth = 0.8;
   ctx.stroke();
-  kinds.forEach((kind, i) => icon(ctx, kind, slot(i), CARD.iconsY + CARD.iconsH / 2));
+  ctx.textAlign = "center";
+  ctx.shadowColor = "rgba(0,0,0,0.55)";
+  ctx.shadowBlur = 1.5;
+  const today = new Date().getDay();
+  kinds.forEach((kind, i) => {
+    ctx.font = '10px "Helvetica Neue", sans-serif';
+    ctx.fillStyle = "rgba(255,255,255,0.8)";
+    ctx.fillText(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][(today + i) % 7], slot(i), CARD.namesY + 1);
+    icon(ctx, kind, slot(i), CARD.iconsY);
+    ctx.font = 'bold 11px "Helvetica Neue", sans-serif';
+    ctx.fillStyle = "rgba(255,255,255,0.98)";
+    ctx.fillText(`${warmth + 4 + sampleSwing[i]}\u00b0`, slot(i), CARD.highsY);
+    ctx.font = '11px "Helvetica Neue", sans-serif';
+    ctx.fillStyle = "rgba(255,255,255,0.66)";
+    ctx.fillText(`${warmth - 5 + sampleSwing[i]}\u00b0`, slot(i), CARD.lowsY);
+  });
+  ctx.shadowBlur = 0;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
 }
+// How each sample day's temperatures differ from today's.
+const sampleSwing = [0, 2, 1, -3, -4, -1, -9];
 
 // Fog as a gradient down the screen, thickest toward the skyline.
 function fogFill(ctx, horizon, grey, fog, strength) {
@@ -429,6 +487,8 @@ let tapped = null;
 let tappedAt = 0;
 function draw(minutes, phase, wall) {
   const kinds = week.map((code, i) => (i === 0 ? document.getElementById("weather").value : scene.weatherKind(code)));
+  // An open week shuts by itself 30 seconds after the last touch on the card.
+  if (drawer.opening && !params.has("freeze") && scene.drawerTimedOut(wall - drawer.touched)) slide(false, wall);
   const shown = scene.shownDay(tapped, wall - tappedAt);
   const weather = scene.WEATHER[kinds[shown]];
   const sun = scene.sunHeight(minutes, day);
@@ -709,7 +769,7 @@ function draw(minutes, phase, wall) {
     }
   }
 
-  drawPanel(ctx, minutes, kinds, shown);
+  drawPanel(ctx, minutes, kinds, shown, openness(wall));
   document.getElementById("state").textContent =
     `sun ${sun.toFixed(1)}°, city lights ${Math.round(now.lights * 100)}%, string lights ${now.strings > 0.5 ? "on" : "off"}, traffic ${Math.round(out * 100)}%, showing ${shown === 0 ? "today" : "day +" + shown} (${kinds[shown]}), pet ${document.getElementById("pet").value || "none"}`;
 }
@@ -736,12 +796,14 @@ time.oninput = () => { minutes = Number(time.value); };
 screen.onclick = (event) => {
   const x = (event.offsetX / screen.clientWidth) * W;
   const y = (event.offsetY / screen.clientHeight) * H;
-  const day = scene.cardDayAt(CARD, x, y, 7);
-  if (day < 0) return;
-  tapped = day;
-  tappedAt = wallNow();
+  const wall = wallNow(), card = cardAt(openness(wall));
+  const day = scene.cardDayAt(card, x, y, 7);
+  if (day >= 0) {
+    tapped = day;
+    tappedAt = drawer.touched = wall;
+  } else if (scene.cardTabAt(card, x, y)) slide(!drawer.opening, wall);
 };
-if (params.has("day")) { tapped = Number(params.get("day")); tappedAt = wallNow(); }
+if (params.has("day")) { tapped = Number(params.get("day")); tappedAt = drawer.touched = wallNow(); }
 resize();
 
 function tick(stamp) {

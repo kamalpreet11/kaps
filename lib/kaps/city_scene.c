@@ -191,20 +191,33 @@ size_t kaps_city_cloud_field(double seconds, double cover, const kaps_city_frame
 
 #define CARD_PILL 38.0
 
-kaps_city_card kaps_city_card_of(double width, double height, double pet_right, double pet_bottom) {
-  const double margin = 10, room = 8, head = 18, between = 6, icons = 26;
+kaps_city_card kaps_city_card_of(double width, double height, double pet_right, double name_width, double open) {
+  const double margin = 10, above = 10, line = 16, under = 10, between = 10, enough = 300;
+  const double names = 15, icons = 24, highs = 15, lows = 15, inside = 4; /* `inside`: room in the pill above and below a day */
   kaps_city_card card;
   card.pad = 14;
-  card.h = room + head + between + icons + room;
-  card.y = height - 8 - card.h;
+  card.open = open;
+  card.week_h = inside + names + icons + highs + lows + inside;
+  card.h = above + line + between + card.week_h + under;
   card.x = margin;
-  if (pet_right > 0 && card.y < pet_bottom - 3 && pet_right + 8 > margin) card.x = pet_right + 8;
+  if (pet_right > 0 && width - margin - (pet_right + 8) >= enough) card.x = pet_right + 8;
   card.w = width - margin - card.x;
-  card.head_y = card.y + room;
-  card.head_h = head;
-  card.rule_y = card.head_y + head + between / 2;
-  card.icons_y = card.head_y + head + between;
-  card.icons_h = icons;
+  /* Shut, its top edge is the screen's bottom edge; open, it floats just off the bottom. */
+  card.y = height - (card.h + 8) * (open < 0 ? 0 : (open > 1 ? 1 : open));
+  card.tab_h = 26;
+  card.tab_w = name_width > 0 ? name_width + 32 : 0; /* not so for a width that is not a number */
+  if (card.tab_w < 64) card.tab_w = 64;
+  if (card.tab_w > card.w - 48) card.tab_w = card.w - 48;
+  card.tab_x = card.x + card.w / 2 - card.tab_w / 2;
+  card.tab_y = card.y - card.tab_h;
+  card.line_y = card.y + above;
+  card.line_h = line;
+  card.rule_y = card.line_y + line + between / 2;
+  card.week_y = card.line_y + line + between;
+  card.names_y = card.week_y + inside + names / 2;
+  card.icons_y = card.week_y + inside + names + icons / 2;
+  card.highs_y = card.week_y + inside + names + icons + highs / 2;
+  card.lows_y = card.week_y + inside + names + icons + highs + lows / 2;
   return card;
 }
 
@@ -213,11 +226,28 @@ static double card_step(const kaps_city_card *card) { return (card->w - 2 * card
 double kaps_city_card_slot(const kaps_city_card *card, int day) { return card->x + card->pad + CARD_PILL / 2 + day * card_step(card); }
 
 int kaps_city_card_day_at(const kaps_city_card *card, double x, double y, int days) {
-  if (!(x >= card->x && x <= card->x + card->w) || !(y >= card->icons_y - 3 && y <= card->y + card->h + 8)) return -1;
+  if (!(card->open >= 1)) return -1;
+  if (!(x >= card->x && x <= card->x + card->w) || !(y >= card->week_y - 3 && y <= card->y + card->h + 8)) return -1;
   double nearest = floor((x - kaps_city_card_slot(card, 0)) / card_step(card) + 0.5);
   int day = nearest < 0 ? 0 : (nearest > 6 ? 6 : (int)nearest);
   return day < days ? day : -1;
 }
+
+int kaps_city_card_tab_at(const kaps_city_card *card, double x, double y) {
+  const double slack = 10;
+  if (x >= card->tab_x - slack && x <= card->tab_x + card->tab_w + slack && y >= card->tab_y - slack && y <= card->y) return 1;
+  return card->open > 0 && x >= card->x && x <= card->x + card->w && y >= card->y && y < card->week_y - 3;
+}
+
+double kaps_city_drawer(double from, int opening, double since) {
+  const double to = opening ? 1 : 0;
+  if (isnan(since)) return to;
+  double t = since / KAPS_CITY_DRAWER_SECONDS;
+  t = t < 0 ? 0 : (t > 1 ? 1 : t);
+  return from + (to - from) * (t * t * (3 - 2 * t));
+}
+
+int kaps_city_drawer_timed_out(double since_touch) { return since_touch >= KAPS_CITY_FORECAST_HOLD; }
 
 /* --- the ticker --- */
 

@@ -25,8 +25,12 @@
   double whiteness;      /* the same for snow */
   CFAbsoluteTime lastFrame;
   int shownMinute;
-  int tappedDay;            /* the forecast day tapped on the strip, -1 for none */
+  int tappedDay;            /* the forecast day tapped on the card's week, -1 for none */
   CFAbsoluteTime tappedAt;
+  BOOL drawerOpening;       /* the card's week is open, or on its way there */
+  double drawerFrom;        /* how far open the week was when it last set off */
+  CFAbsoluteTime drawerAt;  /* when it set off */
+  CFAbsoluteTime cardTouchedAt; /* the last touch on the card: an open week shuts 30 seconds later */
   unsigned int stripState;  /* what the strip's picture was last drawn for */
   unsigned int tickerState; /* what the conditions line was last drawn for */
   int devTap;               /* developer builds: the last stand-in tap seen */
