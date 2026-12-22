@@ -212,6 +212,37 @@ export function cloudField(seconds, cover, frame, shapes) {
   return field.sort((a, b) => a.depth - b.depth);
 }
 
+// --- the forecast card ---------------------------------------------------------
+
+// One card of glass at the bottom of the screen. Inside it, with the same padding
+// above and below: a row with the city's name and the ticker, a hairline, and a
+// row with the week's icons. It runs the screen's width under the pet. Where the
+// pet's cushion sits too low for that (the landscape view), it starts to the
+// right of the cushion instead. `pet` is where the pet's drawing ends:
+// { right, bottom }, or null.
+export function card(width, height, pet = null) {
+  const margin = 10, pad = 14, room = 8, head = 18, between = 6, icons = 26;
+  const h = room + head + between + icons + room;
+  const y = height - 8 - h;
+  let x = margin;
+  if (pet && pet.right > 0 && y < pet.bottom - 3) x = Math.max(margin, pet.right + 8);
+  return { x, y, w: width - margin - x, h, pad, headY: y + room, headH: head, ruleY: y + room + head + between / 2, iconsY: y + room + head + between, iconsH: icons };
+}
+
+// Where a day's icon is centred: seven of them spread evenly, the first and last
+// half a pill inside the card's padding.
+const PILL = 38;
+const cardStep = (c) => (c.w - 2 * c.pad - PILL) / 6;
+export const cardSlot = (c, day) => c.x + c.pad + PILL / 2 + day * cardStep(c);
+
+// The day a touch picks: the nearest icon, for a touch on the icons' row or just
+// under the card. -1 for a touch anywhere else or on a day the forecast lacks.
+export function cardDayAt(c, x, y, days) {
+  if (!(x >= c.x && x <= c.x + c.w) || !(y >= c.iconsY - 3 && y <= c.y + c.h + 8)) return -1;
+  const day = Math.min(6, Math.max(0, Math.round((x - cardSlot(c, 0)) / cardStep(c))));
+  return day < days ? day : -1;
+}
+
 // --- the ticker ---------------------------------------------------------------
 
 // A line too long for its box scrolls round and round, with a gap after it; a

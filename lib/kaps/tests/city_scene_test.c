@@ -290,5 +290,37 @@ int main(void) {
   expect_true("and never jumps: each moment moves it the same", steady_scroll);
   expect_near("a time that is not a number shows the start", kaps_city_marquee(NAN, 300, 120, 40, 24), 0, 0);
 
+  /* The forecast card: under the pet with even margins, beside it when there is no room under. */
+  kaps_city_card tall = kaps_city_card_of(320, 480, 112, 406);
+  expect_near("upright, the card starts a margin in", tall.x, 10, 0);
+  expect_near("and runs the screen's width", tall.w, 300, 0);
+  expect_near("just off the bottom", 480 - (tall.y + tall.h), 8, 0);
+  expect_true("wholly under the pet", tall.y >= 406 - 3);
+  kaps_city_card across = kaps_city_card_of(480, 320, 117, 270.4);
+  expect_near("turned, it is the same card", across.h, tall.h, 0);
+  expect_near("which starts to the right of the cushion", across.x, 125, 0);
+  expect_near("and keeps its margin on the right", 480 - (across.x + across.w), 10, 0);
+  kaps_city_card alone = kaps_city_card_of(480, 320, 0, 0);
+  expect_true("with no pet's place to mind it runs the width", alone.x == 10 && alone.w == 460);
+  expect_near("as much room above the name's row as under the icons'", tall.head_y - tall.y, tall.y + tall.h - (tall.icons_y + tall.icons_h), 0);
+  expect_true("the hairline lies half way between the rows", fabs(tall.rule_y - (tall.head_y + tall.head_h) - (tall.icons_y - tall.rule_y)) < 1e-9 && tall.rule_y > tall.head_y + tall.head_h);
+  double first_slot = kaps_city_card_slot(&tall, 0), last_slot = kaps_city_card_slot(&tall, 6), slot_step = kaps_city_card_slot(&tall, 1) - first_slot;
+  expect_near("the week's icons are one step apart", kaps_city_card_slot(&tall, 4) - kaps_city_card_slot(&tall, 3), slot_step, 1e-9);
+  expect_near("as far from the left padding as from the right", first_slot - (tall.x + tall.pad), tall.x + tall.w - tall.pad - last_slot, 1e-9);
+  const double icons_row = tall.icons_y + tall.icons_h / 2;
+  int each_day = 1;
+  for (int day = 0; day < 7; day++) {
+    if (kaps_city_card_day_at(&tall, kaps_city_card_slot(&tall, day), icons_row, 7) != day) each_day = 0;
+  }
+  expect_true("a tap on an icon picks its day", each_day);
+  expect_int("a tap a little off still finds the nearest day", kaps_city_card_day_at(&tall, kaps_city_card_slot(&tall, 2) + slot_step * 0.4, icons_row, 7), 2);
+  expect_int("past half way it is the next day", kaps_city_card_day_at(&tall, kaps_city_card_slot(&tall, 2) + slot_step * 0.6, icons_row, 7), 3);
+  expect_int("a tap on the name's row picks nothing", kaps_city_card_day_at(&tall, kaps_city_card_slot(&tall, 3), tall.head_y + 4, 7), -1);
+  expect_int("nor one above the card", kaps_city_card_day_at(&tall, kaps_city_card_slot(&tall, 3), tall.y - 20, 7), -1);
+  expect_int("nor one off its side", kaps_city_card_day_at(&tall, tall.x - 4, icons_row, 7), -1);
+  expect_int("nor one on a day the forecast does not reach", kaps_city_card_day_at(&tall, kaps_city_card_slot(&tall, 5), icons_row, 4), -1);
+  expect_int("a thumb landing just under the card still counts", kaps_city_card_day_at(&tall, last_slot, tall.y + tall.h + 4, 7), 6);
+  expect_int("a place that is not a number picks nothing", kaps_city_card_day_at(&tall, NAN, icons_row, 7), -1);
+
   return check_done();
 }

@@ -156,6 +156,29 @@ typedef struct {
 /* Every cloud in the sky, far ones first. Returns how many were written (at most `max`). */
 size_t kaps_city_cloud_field(double seconds, double cover, const kaps_city_frame *frame, int shapes, kaps_city_cloud *out, size_t max);
 
+/* --- the forecast card --- */
+
+/* One card of glass at the bottom of the screen. Inside it, with the same
+ * padding above and below: a row with the city's name and the ticker, a
+ * hairline, and a row with the week's icons. */
+typedef struct {
+  double x, y, w, h;
+  double pad;              /* what text and icons keep clear of the card's sides */
+  double head_y, head_h;   /* the row with the name and the ticker */
+  double rule_y;           /* the hairline between the rows */
+  double icons_y, icons_h; /* the icons' row */
+} kaps_city_card;
+
+/* It runs the screen's width under the pet. Where the pet's cushion sits too low
+ * for that (the landscape view), it starts to the right of the cushion instead.
+ * `pet_right` and `pet_bottom` are where the pet's drawing ends; 0 for none. */
+kaps_city_card kaps_city_card_of(double width, double height, double pet_right, double pet_bottom);
+/* Where a day's icon is centred: seven spread evenly, the first and last half a pill inside the padding. */
+double kaps_city_card_slot(const kaps_city_card *card, int day);
+/* The day a touch picks: the nearest icon, for a touch on the icons' row or just under the card.
+ * -1 for a touch anywhere else or on a day the forecast lacks. */
+int kaps_city_card_day_at(const kaps_city_card *card, double x, double y, int days);
+
 /* --- the ticker --- */
 
 /* A line too long for its box scrolls round and round, with a gap after it; a
