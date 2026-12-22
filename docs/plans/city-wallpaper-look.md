@@ -29,6 +29,8 @@ The owner's corrections while watching the preview on 2026-12-21, all applied: c
 
 Pets and billboards, asked for by the owner on 2026-12-21 and in the preview: the balcony has a pet, a cat or a beagle (or none), chosen in the wallpaper's settings on the iPod. Each has seven poses cut from edited versions of the owner's picture: asleep, sitting, stretching, two walking away from the cushion and two walking back. It follows a daily routine (asleep at night, up for sunrise and sunset, indoors for meals and in rain or snow) and never just appears: it stretches, walks off the balcony's edge and walks back. The near billboard shows the temperature on a panel coloured by how warm it is; the second shows an unread count, and nothing when there is none.
 
+The owner's corrections after watching the iPod's recordings on 2026-12-21, all applied: the train stretched and lost its shape as it left, and vanished suddenly; cars did not move as real ones do; the sun and moon slid along the top of the screen in a flat line and looked scrappy; the clouds were too cartoonish. So the train is now a solid (its front face pushed back to the vanishing point, every point with its own depth) that keeps its shape, leaves through the edge of the screen and comes in at a steady speed before braking; cars keep one shape and one speed along the road; the sun and moon rise straight up from behind the skyline and cross the sky in an arc, drawn from a clean sheet (a painted sun, the owner's eight moon photographs); and the clouds are repainted in the hand of the owner's own skies.
+
 Later pieces, each with its own plan: the whole city with the portrait and landscape cameras; the OpenGL view on the iPod with a speed test first; the sun, moon, sky and clouds from the weather service; train, cars, people and the cat; rain, storm, fog and snow; the glass clock, forecast strip and city name.
 
 ## On the iPod
@@ -68,10 +70,11 @@ Every criterion, UI or not, has at least one test, written before the code.
 - Unit: `city look: the preview mix is tinted multiplies and adds on 8-bit layers` runs the mixer's self-test: with no sun and no lights the result is colour × sky light × sky colour; sun and night lights only add; haze moves a pixel toward the haze colour by its distance.
 - Unit: `city plates: an edited picture that came back shifted and stretched is lined up with the master` runs the line-up self-test.
 - Integration: `city plates: layers and previews are written at the size asked for, with nothing cropped` builds a view from made-up pictures, each knocked out of line its own way.
-- Unit: `city scene: …` in `tools/wallpaper/city-sim.test.mjs` proves each rule of the moving preview: the sun's height and place, light without jumps, string lights and stars, the train's minute, the track's perspective, the car loop, night traffic, weather codes, forecast taps, cloud depths and parallax.
+- Unit: `city scene: …` in `tools/wallpaper/city-sim.test.mjs` proves each rule of the moving preview: the sun's height and its arc from behind the skyline, light without jumps, string lights and stars, the train's minute, that a train moves as a heavy thing does and keeps its shape and length as a solid, that a car keeps its lane, shape and speed, night traffic, weather codes, forecast taps, cloud depths and parallax.
+- Unit: `city preview server: …` in the same file proves the preview's server answers only this Mac and serves only the preview's folders.
 - Unit: `wallpapers_test` proves three wallpapers ship, City declares its pet and billboards settings with their defaults, a wallpaper without settings has none, and an unknown or NULL choice falls back to the default.
 - Unit: `city_scene_test` proves the C rules with the same cases as `city-sim.test.mjs`.
-- Integration: `build.test.mjs` proves the city wallpaper's files are in the app bundle and the app links OpenGL ES.
+- Integration: `build.test.mjs` proves the city wallpaper's files, the sky sheet included, are in the app bundle and the app links OpenGL ES.
 - The Blender tests are skipped with a reason on a Mac without Blender, like the toolchain tests without the SDK.
 - Owner: look at the sheet and the previews at the iPod's size.
 

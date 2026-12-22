@@ -35,15 +35,27 @@ int main(void) {
   expect_true("a moon that sets after midnight is up at one", kaps_city_height(60, 20 * 60 + 30, 5 * 60 + 20) > 0);
 
   kaps_city_place rise = kaps_city_sun_place(sunrise, sunrise, sunset, &frame);
-  kaps_city_place mid = kaps_city_sun_place(13 * 60, sunrise, sunset, &frame);
-  kaps_city_place eleven = kaps_city_sun_place(11 * 60, sunrise, sunset, &frame);
+  kaps_city_place noon = kaps_city_sun_place(13 * 60, sunrise, sunset, &frame);
   kaps_city_place set = kaps_city_sun_place(sunset, sunrise, sunset, &frame);
-  expect_near("the sun rises from behind the skyline", rise.y, frame.skyline, 2);
-  expect_near("and sets behind it", set.y, frame.skyline, 2);
-  expect_near("through the middle of the day it rests at the top of the screen", mid.y, frame.top, 0);
-  expect_near("already there at eleven", eleven.y, frame.top, 0);
-  expect_true("and keeps drifting across while it rests", eleven.x < mid.x);
-  expect_true("it rises and sets on different sides", rise.x != set.x);
+  expect_near("the sun rises on the skyline's row", rise.y, frame.skyline, 0.01);
+  expect_near("and sets on it", set.y, frame.skyline, 0.01);
+  expect_near("at the middle of the day it is at the top of the screen", noon.y, frame.top, 0.01);
+  expect_near("half way across", noon.x, (rise.x + set.x) / 2, 0.01);
+  expect_true("having risen on one side to set on the other", rise.x < set.x);
+  kaps_city_place early = kaps_city_sun_place(sunrise + 30, sunrise, sunset, &frame);
+  expect_true("at first it climbs far more than it drifts", rise.y - early.y > 3 * (early.x - rise.x));
+  int arcs = 1;
+  kaps_city_place sun_was = rise;
+  for (double minutes = sunrise + 10; minutes <= 13 * 60; minutes += 10) {
+    kaps_city_place now = kaps_city_sun_place(minutes, sunrise, sunset, &frame);
+    if (!(now.y < sun_was.y && now.x > sun_was.x)) arcs = 0;
+    sun_was = now;
+  }
+  expect_true("all morning it keeps climbing and crossing: never a flat slide", arcs);
+  expect_near("the afternoon mirrors the morning", kaps_city_sun_place(13 * 60 + 200, sunrise, sunset, &frame).y, kaps_city_sun_place(13 * 60 - 200, sunrise, sunset, &frame).y, 0.01);
+  expect_true("at night it is below the skyline, behind the city", kaps_city_sun_place(60, sunrise, sunset, &frame).y > frame.skyline);
+  kaps_city_place just_down = kaps_city_sun_place(sunset + 1, sunrise, sunset, &frame);
+  expect_true("and it goes down without a jump", fabs(just_down.x - set.x) < 2 && fabs(just_down.y - set.y) < 2);
 
   /* Light. */
   kaps_city_light light;
@@ -74,46 +86,111 @@ int main(void) {
 
   /* The train. */
   double along[2];
-  expect_int("mid-minute one train stands", (long)kaps_city_trains(30, along), 1);
+  expect_int("mid-minute one train stands", (long)kaps_city_trains(45, along), 1);
   expect_near("at rest", along[0], 0, 0);
   expect_int("as the minute turns one leaves and one approaches", (long)kaps_city_trains(0, along), 2);
   expect_near("the leaving train starts from rest, without a jump", along[0], 0, 0);
   expect_true("the next train is still far down the line", along[1] > 5);
   kaps_city_trains(3, along);
   expect_true("the old train pulls toward the balcony", along[0] < 0);
+  kaps_city_trains(KAPS_CITY_TRAIN_LEAVE - 0.001, along);
+  expect_near("and is past the balcony by the time it is dropped", along[0], KAPS_CITY_TRAIN_GONE, 0.01);
   expect_int("once it has arrived there is one train", (long)kaps_city_trains(KAPS_CITY_TRAIN_ARRIVED, along), 1);
   expect_near("standing at rest", along[0], 0, 0);
-  int closer = 1;
+
+  /* It moves as a heavy thing does. */
+  const double tick = 0.05;
+  int evenly = 1, closer = 1, steady = 1;
+  double a0, a1, a2, first_gain = 0, fastest = 0, pace = 0, last_speed = 0;
+  kaps_city_trains(0, along);
+  a0 = along[0];
+  kaps_city_trains(tick, along);
+  a1 = along[0];
+  for (int i = 2; i * tick < KAPS_CITY_TRAIN_LEAVE - tick; i++) {
+    kaps_city_trains(i * tick, along);
+    a2 = along[0];
+    double gain = a2 - 2 * a1 + a0;
+    if (i == 2) first_gain = gain;
+    if (fabs(gain - first_gain) > 1e-9) evenly = 0;
+    a0 = a1;
+    a1 = a2;
+  }
+  expect_true("the leaving train gains pace evenly", evenly);
   kaps_city_trains(0, along);
   double before = along[1];
-  for (double s = 0.1; s < KAPS_CITY_TRAIN_ARRIVED; s += 0.1) {
-    size_t count = kaps_city_trains(s, along);
-    if (along[count - 1] > before + 1e-9) closer = 0;
+  for (int i = 1; i * tick <= KAPS_CITY_TRAIN_ARRIVED + tick; i++) {
+    size_t count = kaps_city_trains(i * tick, along);
+    pace = (before - along[count - 1]) / tick;
+    if (pace < -1e-9) closer = 0;
+    if (i > 1 && fabs(pace - last_speed) > 0.01) steady = 0;
+    if (pace > fastest) fastest = pace;
+    last_speed = pace;
     before = along[count - 1];
   }
   expect_true("the arriving train only comes closer", closer);
+  expect_true("and its pace never jumps", steady);
+  expect_near("it cruises at one pace", fastest, KAPS_CITY_TRAIN_SPEED, 1e-6);
 
-  kaps_city_point still = kaps_city_along_track(300, 400, 0, 100, 200, 400);
-  expect_near("at rest nothing moves", still.x, 300, 0);
-  kaps_city_point far = kaps_city_along_track(300, 400, 9, 100, 200, 400);
-  expect_near("ten times farther is a tenth of the way from the vanishing point", far.x, 120, 0.01);
-  expect_near("in both directions", far.y, 220, 0.01);
-  expect_near("and a tenth the size", far.scale, 0.1, 1e-9);
-  expect_near("half as far is twice the size", kaps_city_along_track(300, 400, -0.5, 100, 200, 400).scale, 2, 1e-9);
+  /* A solid thing on the line keeps its shape as it moves. */
+  const double face[4][2] = {{300, 380}, {340, 380}, {340, 420}, {300, 420}};
+  kaps_city_solid_point rest = kaps_city_solid(face[2][0], face[2][1], 1, 0, 100, 200);
+  expect_near("at rest every point is where it was drawn", rest.x / rest.w, 340, 1e-9);
+  expect_near("in both directions", rest.y / rest.w, 420, 1e-9);
+  const double moves[3] = {-0.5, 3, 9};
+  int square = 1;
+  for (int m = 0; m < 3; m++) {
+    double at[4][2];
+    for (int i = 0; i < 4; i++) {
+      kaps_city_solid_point point = kaps_city_solid(face[i][0], face[i][1], 1, moves[m], 100, 200);
+      at[i][0] = point.x / point.w;
+      at[i][1] = point.y / point.w;
+    }
+    if (fabs(at[1][0] - at[0][0] - 40 / (1 + moves[m])) > 1e-9 || fabs(at[3][1] - at[0][1] - 40 / (1 + moves[m])) > 1e-9) square = 0;
+    if (fabs(at[0][1] - at[1][1]) > 1e-9 || fabs(at[1][0] - at[2][0]) > 1e-9) square = 0;
+  }
+  expect_true("the face stays an upright square, only bigger or smaller", square);
+  kaps_city_solid_point tail = kaps_city_solid(300, 380, 2, 0, 100, 200);
+  expect_near("a point twice as deep is drawn half as far from the vanishing point", tail.x / tail.w, 200, 1e-9);
+  expect_near("on its own line", tail.y / tail.w, 290, 1e-9);
+  int rigid = 1;
+  const double places[3] = {-0.5, 0, 4};
+  for (int m = 0; m < 3; m++) {
+    kaps_city_solid_point head = kaps_city_solid(300, 380, 1, places[m], 100, 200);
+    kaps_city_solid_point back = kaps_city_solid(300, 380, 2, places[m], 100, 200);
+    double hx = head.x / head.w - 100, hy = head.y / head.w - 200, bx = back.x / back.w - 100, by = back.y / back.w - 200;
+    if (fabs(hy / hx - by / bx) > 1e-9) rigid = 0;      /* still on the same line to the vanishing point */
+    if (fabs(200 / bx - 200 / hx - 1) > 1e-9) rigid = 0; /* still one front-depth apart */
+  }
+  expect_true("the train stays the same length in depth, wherever it is", rigid);
+  kaps_city_solid_point speck = kaps_city_solid(340, 420, 1, 999, 100, 200);
+  expect_true("far down the line it shrinks into the vanishing point", hypot(speck.x / speck.w - 100, speck.y / speck.w - 200) < 0.4);
+  expect_true("past the eye it is behind the viewer", kaps_city_solid(300, 380, 1, -1.2, 100, 200).w < 0);
 
   /* Traffic. */
-  expect_near("a car starts where it is drawn", kaps_city_car_along(0, 1500, -1, 0, 852, 2000), 0, 1e-9);
-  double near_move = kaps_city_along_track(700, 1500, kaps_city_car_along(1, 1500, -1, 0, 852, 2000), 428, 852, 1500).y - 1500;
-  double far_move = kaps_city_along_track(560, 1100, kaps_city_car_along(1, 1100, -1, 0, 852, 2000), 428, 852, 1100).y - 1100;
-  expect_true("toward the balcony is down the screen, faster when close", near_move > far_move && far_move > 0);
-  int on_avenue = 1, seen = 0;
-  for (double second = 0; second < 600; second += 5) {
-    double y = kaps_city_along_track(700, 1500, kaps_city_car_along(second, 1500, -1, 0, 852, 2000), 428, 852, 1500).y;
-    if (y <= 852 + 30 || y >= 2000 + 90) on_avenue = 0;
-    if (y > 852 + 150) seen++;
+  kaps_city_point car = kaps_city_car_place(0, 700, 1500, -1, 0, 428, 852, 2000);
+  expect_near("a car starts where it is drawn", car.x, 700, 1e-9);
+  expect_near("on its row", car.y, 1500, 1e-9);
+  expect_near("at its drawn size", car.scale, 1, 1e-9);
+  double d0 = 2000 / (car.y - 852);
+  double d1 = 2000 / (kaps_city_car_place(1, 700, 1500, -1, 0, 428, 852, 2000).y - 852);
+  double d2 = 2000 / (kaps_city_car_place(2, 700, 1500, -1, 0, 428, 852, 2000).y - 852);
+  expect_near("equal times, equal distances along the road", d0 - d1, d1 - d2, 1e-9);
+  expect_near("at the cars' speed", d0 - d1, KAPS_CITY_CAR_SPEED, 1e-9);
+  expect_true("toward the balcony is down the screen, faster as it nears", 2000 / d2 - 2000 / d1 > 2000 / d1 - 2000 / d0 && d1 < d0);
+  kaps_city_point away = kaps_city_car_place(1, 700, 1500, 1, 0, 428, 852, 2000);
+  expect_true("the other way it climbs the screen and shrinks", away.y < 1500 && away.scale < 1);
+  int on_avenue = 1, in_lane = 1, sized = 1, seen = 0;
+  for (double second = 0; second < 600; second += 3) {
+    kaps_city_point at = kaps_city_car_place(second, 700, 1500, -1, 0, 428, 852, 2000);
+    if (fabs((at.x - 428) / (at.y - 852) - (700.0 - 428) / (1500 - 852)) > 1e-9) in_lane = 0;
+    if (fabs(at.scale - (at.y - 852) / (1500 - 852)) > 1e-9) sized = 0;
+    if (at.y <= 852 + 0.05 * 2000 || at.y >= 2000 * 1.2) on_avenue = 0;
+    if (at.y > 852 + 0.1 * 2000 && at.y < 2000) seen++;
   }
+  expect_true("it never leaves its lane", in_lane);
+  expect_true("its size is its distance and nothing else", sized);
   expect_true("the car stays on the avenue", on_avenue);
-  expect_true("and spends most of its loop where it can be seen", seen > 60);
+  expect_true("and spends a fair share of its loop where it can be seen", seen > 60);
   expect_near("by day all the traffic is out", kaps_city_traffic(0), 1, 0);
   expect_true("at night about a third", kaps_city_traffic(1) < 0.5 && kaps_city_traffic(1) > 0.2);
 

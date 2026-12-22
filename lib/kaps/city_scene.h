@@ -12,7 +12,6 @@
 
 #define KAPS_CITY_SUN_PEAK 62.0    /* degrees at the middle of the day */
 #define KAPS_CITY_NIGHT_DEPTH 28.0 /* degrees below the horizon at the middle of the night */
-#define KAPS_CITY_TOP_AT 22.0      /* degrees at which the sun reaches the top of the screen */
 
 /* How high something is, in degrees, from when it rises and sets; negative while it is down. */
 double kaps_city_height(double minutes, double rise, double set);
@@ -20,15 +19,17 @@ double kaps_city_height(double minutes, double rise, double set);
 typedef struct {
   double width, height;
   double skyline; /* the row the sun rises from behind */
-  double top;     /* the row it rests at through the middle of the day */
+  double top;     /* the row it reaches at the middle of the day */
 } kaps_city_frame;
 
 typedef struct {
   double x, y, height;
 } kaps_city_place;
 
-/* Where it is on the screen: up from behind the skyline on one side, resting at
- * the top, drifting across, and down on the other. `from` and `to` are shares of the width. */
+/* Where it is on the screen: half an oval. It comes straight up from behind the
+ * skyline on one side, arcs over the top of the screen at the middle of its time
+ * up, and goes down behind the skyline on the other. While it is down it travels
+ * back underneath, behind the city. `from` and `to` are shares of the width. */
 kaps_city_place kaps_city_place_of(double minutes, double rise, double set, const kaps_city_frame *frame, double from, double to);
 kaps_city_place kaps_city_sun_place(double minutes, double sunrise, double sunset, const kaps_city_frame *frame);
 kaps_city_place kaps_city_moon_place(double minutes, double moonrise, double moonset, const kaps_city_frame *frame);
@@ -60,28 +61,49 @@ void kaps_city_light_at(double sun, const kaps_city_times *times, kaps_city_ligh
 
 /* --- the train --- */
 
-#define KAPS_CITY_TRAIN_LEAVE 7.0
-#define KAPS_CITY_TRAIN_COMES 4.0
-#define KAPS_CITY_TRAIN_ARRIVED 13.0
-#define KAPS_CITY_TRAIN_FAR 14.0
-#define KAPS_CITY_TRAIN_GONE -0.86
+/* It moves as a heavy thing does: leaving, it gains speed evenly from rest;
+ * arriving, it cruises at one speed, then brakes evenly to a stop. */
+#define KAPS_CITY_TRAIN_LEAVE 9.0    /* seconds the old train takes to pass the balcony */
+#define KAPS_CITY_TRAIN_GONE -1.6    /* where it is dropped: all of it is past the edge of the screen */
+#define KAPS_CITY_TRAIN_BRAKES 18.0  /* when the next one starts to brake */
+#define KAPS_CITY_TRAIN_ARRIVED 27.0
+#define KAPS_CITY_TRAIN_SPEED 0.4    /* its cruising speed, per second */
+#define KAPS_CITY_TRAIN_FAR (KAPS_CITY_TRAIN_SPEED * KAPS_CITY_TRAIN_BRAKES + KAPS_CITY_TRAIN_SPEED * (KAPS_CITY_TRAIN_ARRIVED - KAPS_CITY_TRAIN_BRAKES) / 2)
 
 /* The trains on the line `second` seconds into the minute: one at rest, or the
- * old one leaving (first) and the next one coming. `along` is 0 at rest,
- * positive down the line, negative toward the balcony. Returns how many. */
+ * old one leaving (first) and the next one coming. `along` is how far a train
+ * is from its resting place, measured in the distance from the eye to its front
+ * at rest: 0 at rest, positive down the line, negative toward the balcony (-1 is
+ * level with the eye). Returns how many. */
 size_t kaps_city_trains(double second, double along[2]);
+
+typedef struct {
+  double x, y, w;
+} kaps_city_solid_point;
+
+/* A point of a solid thing that travels the line, such as a train. The picture
+ * looks down the line, so the thing is its front face pushed back toward the
+ * vanishing point: (front_x, front_y) is where the point's own line to the
+ * vanishing point meets the front face, and `zeta` is how deep the point is, in
+ * front-face depths (1 on the front face, more toward the tail). Moving the
+ * thing `along` adds the same depth to every point, so it keeps its shape and
+ * its length. Returns the place times w: divide x and y by w, or hand all three
+ * to OpenGL as they are. A w of zero or less is behind the viewer. */
+kaps_city_solid_point kaps_city_solid(double front_x, double front_y, double zeta, double along, double vanish_x, double vanish_y);
+
+/* --- traffic --- */
 
 typedef struct {
   double x, y, scale;
 } kaps_city_point;
 
-/* Where a point drawn at rest goes when its train or car is `along` the track. */
-kaps_city_point kaps_city_along_track(double x, double y, double along, double vanish_x, double vanish_y, double rest_y);
-
-/* --- traffic --- */
-
-/* A car drawn at row `rest_y` loops along the avenue; returns its `along`. */
-double kaps_city_car_along(double seconds, double rest_y, int direction, double head, double vanish_y, double bottom);
+#define KAPS_CITY_CAR_SPEED 0.25
+/* A car drawn with its wheels at (x, rest_y) drives its lane, the line from
+ * there to the vanishing point. It covers the same distance every second, so it
+ * crawls far away and sweeps past close by, and it is one drawing made bigger or
+ * smaller, never bent. It loops between the far end of the avenue and just past
+ * the bottom of the screen. `bottom` is the screen's height. */
+kaps_city_point kaps_city_car_place(double seconds, double x, double rest_y, int direction, double head, double vanish_x, double vanish_y, double bottom);
 /* How much of the traffic is out: all by day, about a third late at night. */
 double kaps_city_traffic(double lights);
 

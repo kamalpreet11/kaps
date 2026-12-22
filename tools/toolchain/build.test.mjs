@@ -102,7 +102,7 @@ test("the app bundle carries the city wallpaper's layers, and the app links Open
     assert.deepEqual(Object.keys(view.pets).sort(), ["beagle", "cat"], "both pets have their poses");
     assert.equal(view.billboards.length, 2);
   }
-  for (const sheet of ["movers.png", "clouds.png", "cat.png", "beagle.png", "front.png", "road.png", "strings.png"]) {
+  for (const sheet of ["movers.png", "clouds.png", "sky.png", "cat.png", "beagle.png", "front.png", "road.png", "strings.png"]) {
     assert.ok(existsSync(join(city, sheet)), `build/Kaps.app/wallpapers/city/portrait/${sheet} is missing`);
   }
   const linked = run("otool", ["-L", EXE]).stdout;

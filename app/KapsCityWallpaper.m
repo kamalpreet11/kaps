@@ -26,6 +26,9 @@
 #define MAX_CLOUD_SHAPES 32
 #define POSES 7
 #define STARS 60
+#define MAX_TRAIN_LINES 24
+#define SUN_RADIUS 13
+#define MOON_RADIUS 13
 
 typedef enum { AS_CUTOUT, AS_PACKED, AS_MASK } texture_kind;
 
@@ -56,11 +59,17 @@ typedef struct {
   GLfloat strip_w, strip_h, bar_x, bar_y, bar_w, bar_h, clock_size, clock_tall, clock_base;
   GLfloat width, height, skyline, vanish_x, vanish_y;
   kaps_city_times times;
-  city_texture colour, lights, strings, front, road, rain, snow, movers, clouds, pet;
+  city_texture colour, lights, strings, front, road, rain, snow, movers, clouds, pet, sky;
   BOOL have_rain, have_snow, have_pet;
   char pet_name[16];
   city_rect strings_at, front_at;
   city_mover train, cars[MAX_CARS], still[MAX_STILL];
+  /* The train as a solid: where each of its lines to the vanishing point enters and leaves its front face, and how deep its tail is. */
+  GLfloat train_lines[MAX_TRAIN_LINES][4];
+  int train_line_count;
+  double train_far;
+  city_rect sun, glow, moons[8];
+  int moon_count;
   int car_count, still_count;
   city_rect cloud_shapes[MAX_CLOUD_SHAPES];
   int cloud_shape_count;
@@ -79,8 +88,6 @@ typedef struct {
   GLfloat stars[STARS * 2];
   city_texture clock;
   GLfloat clock_w, clock_h;
-  BOOL have_moon;
-  city_rect moon;
   city_texture strip;
 } city_scene;
 
@@ -204,9 +211,16 @@ static BOOL load_description(void) {
       scene->boards[i].corners[c * 2 + 1] = (GLfloat)kaps_json_number(kaps_json_at(kaps_json_at(quad, order[c]), 1), 0);
     }
   }
-  const kaps_json *moon = kaps_json_get(root, "moon");
-  scene->have_moon = kaps_json_type_of(moon) == KAPS_JSON_ARRAY;
-  if (scene->have_moon) scene->moon = read_rect(moon);
+  const kaps_json *lines = kaps_json_get(kaps_json_get(root, "train"), "lines"), *sky = kaps_json_get(root, "sky"), *moons = kaps_json_get(sky, "moons");
+  scene->train_far = kaps_json_number(kaps_json_get(kaps_json_get(root, "train"), "far"), 2);
+  scene->train_line_count = (int)fmin(MAX_TRAIN_LINES, kaps_json_count(lines));
+  for (int i = 0; i < scene->train_line_count; i++) {
+    for (int c = 0; c < 4; c++) scene->train_lines[i][c] = (GLfloat)kaps_json_number(kaps_json_at(kaps_json_at(lines, i), c), 0);
+  }
+  scene->sun = read_rect(kaps_json_get(sky, "sun"));
+  scene->glow = read_rect(kaps_json_get(sky, "glow"));
+  scene->moon_count = (int)fmin(8, kaps_json_count(moons));
+  for (int i = 0; i < scene->moon_count; i++) scene->moons[i] = read_rect(kaps_json_at(moons, i));
   for (int i = 0; i < STARS; i++) {
     scene->stars[i * 2] = (GLfloat)(scatter(i, 1) * scene->width);
     scene->stars[i * 2 + 1] = (GLfloat)(scatter(i, 2) * scene->height * 0.5);
@@ -302,7 +316,7 @@ static BOOL load_scene(void) {
   if (!load_texture(@"colour.png", AS_CUTOUT, NO, &scene->colour) || !load_texture(@"lights.png", AS_PACKED, NO, &scene->lights)) return NO;
   if (!load_texture(@"strings.png", AS_PACKED, NO, &scene->strings) || !load_texture(@"front.png", AS_MASK, NO, &scene->front)) return NO;
   if (!load_texture(@"road.png", AS_MASK, NO, &scene->road) || !load_texture(@"movers.png", AS_CUTOUT, YES, &scene->movers)) return NO;
-  if (!load_texture(@"clouds.png", AS_CUTOUT, YES, &scene->clouds)) return NO;
+  if (!load_texture(@"clouds.png", AS_CUTOUT, YES, &scene->clouds) || !load_texture(@"sky.png", AS_CUTOUT, YES, &scene->sky)) return NO;
   /* The wet and snowy versions are extra: without them rain and snow still fall. */
   scene->have_rain = load_texture(@"rain.png", AS_PACKED, NO, &scene->rain);
   scene->have_snow = load_texture(@"snow.png", AS_PACKED, NO, &scene->snow);
@@ -530,95 +544,60 @@ static void fog_rows(GLfloat points[16], GLfloat within[16], GLubyte colours[32]
   }
 }
 
-/* A painted sun: a flat warm disc with an ink edge and a faint halo, never a glare. */
+/* A sprite centred on a point, `size` across, under a colour. Colours here are already multiplied by their strength. */
+static void draw_sky_sprite(city_rect on_sheet, double x, double y, double size, double r, double g, double b, double strength) {
+  const city_rect at = {(GLfloat)(x - size / 2), (GLfloat)(y - size / 2), (GLfloat)size, (GLfloat)size};
+  glColor4f((GLfloat)(r * strength), (GLfloat)(g * strength), (GLfloat)(b * strength), (GLfloat)strength);
+  draw_sprite(&scene->sky, on_sheet, at);
+}
+
+/* A painted sun: a flat warm disc with a soft ink edge and a faint halo, never a glare. Low in
+ * the sky it turns amber and lights the air around it, from behind the buildings. */
 static void draw_sun(kaps_city_place at, double seen) {
-  double low = fmin(1, fmax(0, 1 - at.height / 18));
-  const double halo_in[4] = {1, (238 - 46 * low) / 255, (176 - 76 * low) / 255, 0.34 * seen};
-  const double halo_out[4] = {1, (228 - 40 * low) / 255, (160 - 60 * low) / 255, 0};
-  const double disc[4] = {1, (240 - 62 * low) / 255, (186 - 106 * low) / 255, seen};
-  const double shine[4] = {1, 0.99, 0.89, 0.55 * seen};
-  const double ink[4] = {(176 - 30 * low) / 255, (112 - 30 * low) / 255, 0.19, 0.6 * seen};
-  draw_fan(at.x, at.y, 24 + 14 * low, 24 + 14 * low, 0, 2 * M_PI, halo_in, halo_out);
-  draw_fan(at.x, at.y, 10.6, 10.6, 0, 2 * M_PI, ink, ink);
-  draw_fan(at.x, at.y, 9.7, 9.7, 0, 2 * M_PI, disc, disc);
-  draw_fan(at.x - 1.8, at.y - 1.8, 6.4, 6.4, 0, 2 * M_PI, shine, shine);
+  const double low = fmin(1, fmax(0, 1 - at.height / 18));
+  if (low > 0) draw_sky_sprite(scene->glow, at.x, at.y, SUN_RADIUS * 14, 1, 0.80 - 0.10 * low, 0.56 - 0.14 * low, 0.42 * low * seen);
+  /* The disc fills six tenths of its picture; the rest is its halo. */
+  draw_sky_sprite(scene->sun, at.x, at.y, SUN_RADIUS * 2 / 0.6, 1, 1 - 0.20 * low, 1 - 0.42 * low, seen);
 }
 
-/* The moon with its phase: the lit disc, then the dark part, half the disc widened or narrowed by the terminator. */
-static void draw_moon(kaps_city_place at, double phase, const double sky[3], double seen) {
-  const double r = 8;
-  const double lit[4] = {0.94, 0.93, 0.89, seen};
-  const double dark[4] = {sky[0] * 0.9 + 0.02, sky[1] * 0.9 + 0.02, sky[2] * 0.9 + 0.02, 0.94 * seen};
-  double lean = cos(2 * M_PI * phase);
-  double side = phase > 0.5 ? -1 : 1; /* waning: the dark part is on the other side */
-  if (scene->have_moon && lean < 0) {
-    /* Past half, the photograph stays and only a sliver is dark: a half disc less the terminator's ellipse.
-     * Drawn as thin slices, since that shape is not a fan. */
-    end_shapes();
-    glColor4f((GLfloat)seen, (GLfloat)seen, (GLfloat)seen, (GLfloat)seen);
-    const city_rect disc = {(GLfloat)(at.x - r), (GLfloat)(at.y - r), (GLfloat)(r * 2), (GLfloat)(r * 2)};
-    draw_sprite(&scene->movers, scene->moon, disc);
-    begin_shapes();
-    enum { SLICES = 16 };
-    GLfloat points[(SLICES + 1) * 4];
-    GLubyte colours[(SLICES + 1) * 8];
-    for (int i = 0; i <= SLICES; i++) {
-      double y = -r + 2 * r * i / SLICES, half = sqrt(fmax(0, r * r - y * y));
-      points[i * 4] = (GLfloat)(at.x - side * half);
-      points[i * 4 + 1] = points[i * 4 + 3] = (GLfloat)(at.y + y);
-      points[i * 4 + 2] = (GLfloat)(at.x - side * half * -lean);
-      put_colour(colours + i * 8, dark[0], dark[1], dark[2], dark[3]);
-      put_colour(colours + i * 8 + 4, dark[0], dark[1], dark[2], dark[3]);
-    }
-    glVertexPointer(2, GL_FLOAT, 0, points);
-    glColorPointer(4, GL_UNSIGNED_BYTE, 0, colours);
-    glDrawArrays(GL_TRIANGLE_STRIP, 0, (SLICES + 1) * 2);
-    return;
-  }
-  if (scene->have_moon) { /* the owner's photograph of the full moon */
-    const city_rect disc = {(GLfloat)(at.x - r), (GLfloat)(at.y - r), (GLfloat)(r * 2), (GLfloat)(r * 2)};
-    end_shapes();
-    glColor4f((GLfloat)seen, (GLfloat)seen, (GLfloat)seen, (GLfloat)seen);
-    draw_sprite(&scene->movers, scene->moon, disc);
-    begin_shapes();
-  } else {
-    draw_fan(at.x, at.y, r, r, 0, 2 * M_PI, lit, lit);
-  }
-  /* The dark half is on the left while the moon waxes. */
-  draw_fan(at.x, at.y, r + 0.3, r + 0.3, side > 0 ? M_PI / 2 : -M_PI / 2, side > 0 ? 3 * M_PI / 2 : M_PI / 2, dark, dark);
-  if (lean > 0) {
-    draw_fan(at.x, at.y, (r + 0.3) * lean, r + 0.3, side > 0 ? -M_PI / 2 : M_PI / 2, side > 0 ? M_PI / 2 : 3 * M_PI / 2, dark, dark);
-  } else if (lean < 0 && !scene->have_moon) {
-    draw_fan(at.x, at.y, r * -lean, r, side > 0 ? M_PI / 2 : -M_PI / 2, side > 0 ? 3 * M_PI / 2 : M_PI / 2, lit, lit);
-  }
+/* The moon: the owner's photograph of the phase nearest tonight's. Its dark part is see-through, so the sky shows there. */
+static void draw_moon(kaps_city_place at, double phase, double seen) {
+  if (scene->moon_count == 0) return;
+  const int which = (int)floor(phase * scene->moon_count + 0.5) % scene->moon_count;
+  draw_sky_sprite(scene->moons[which], at.x, at.y, MOON_RADIUS * 2, 1, 1, 1, seen);
 }
 
-/* A train, drawn in thin rows, each shrunk toward the vanishing point by its own distance. */
+/* The train is a solid: its front face pushed back toward the vanishing point. Each of its lines
+ * to the vanishing point is cut into steps of equal depth; every point keeps its own depth as the
+ * train moves, so it keeps its shape. Corners go to OpenGL with their depth, which clips what is
+ * past the eye and keeps the skin from bending between corners. */
 static void draw_train(double along) {
-  enum { ROWS = 24 };
-  GLfloat points[(ROWS + 1) * 4], within[(ROWS + 1) * 4];
+  enum { STEPS = 14 };
+  GLfloat points[(STEPS + 2) * 2 * 4], within[(STEPS + 2) * 2 * 2];
   const city_rect at = scene->train.at, on = scene->train.on_sheet;
-  const double rest_y = at.y + at.h;
-  int count = 0;
-  for (int i = 0; i <= ROWS; i++) {
-    double y = at.y + at.h * i / ROWS;
-    kaps_city_point left = kaps_city_along_track(at.x, y, along, scene->vanish_x, scene->vanish_y, rest_y);
-    if (left.scale <= 0.03 || left.scale > 9) continue;
-    points[count * 4] = (GLfloat)left.x;
-    points[count * 4 + 1] = (GLfloat)left.y;
-    points[count * 4 + 2] = (GLfloat)(left.x + at.w * left.scale);
-    points[count * 4 + 3] = (GLfloat)left.y;
-    within[count * 4] = on.x / SHEET;
-    within[count * 4 + 1] = (on.y + on.h * i / ROWS) / SHEET;
-    within[count * 4 + 2] = (on.x + on.w) / SHEET;
-    within[count * 4 + 3] = within[count * 4 + 1];
-    count++;
-  }
-  if (count < 2) return;
   glBindTexture(GL_TEXTURE_2D, scene->movers.name);
-  glVertexPointer(2, GL_FLOAT, 0, points);
+  glVertexPointer(4, GL_FLOAT, 0, points);
   glTexCoordPointer(2, GL_FLOAT, 0, within);
-  glDrawArrays(GL_TRIANGLE_STRIP, 0, count * 2);
+  for (int i = 0; i + 1 < scene->train_line_count; i++) {
+    int count = 0;
+    for (int j = 0; j <= STEPS + 1; j++) {
+      const double zeta = j <= STEPS ? scene->train_far + (1 - scene->train_far) * j / STEPS : 1;
+      for (int side = 0; side < 2; side++) {
+        const GLfloat *line = scene->train_lines[i + side];
+        const double fx = j <= STEPS ? line[0] : line[2], fy = j <= STEPS ? line[1] : line[3]; /* the last step crosses the front face itself */
+        const kaps_city_solid_point rest = kaps_city_solid(fx, fy, zeta, 0, scene->vanish_x, scene->vanish_y);
+        const kaps_city_solid_point now = kaps_city_solid(fx, fy, zeta, along, scene->vanish_x, scene->vanish_y);
+        points[count * 4] = (GLfloat)now.x;
+        points[count * 4 + 1] = (GLfloat)now.y;
+        points[count * 4 + 2] = 0;
+        points[count * 4 + 3] = (GLfloat)now.w;
+        within[count * 2] = (GLfloat)((on.x + (rest.x / rest.w - at.x) / at.w * on.w) / SHEET);
+        within[count * 2 + 1] = (GLfloat)((on.y + (rest.y / rest.w - at.y) / at.h * on.h) / SHEET);
+        count++;
+      }
+    }
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, count);
+  }
 }
 
 /* --- the clock and the billboards: drawn with Core Graphics into textures --------- */
@@ -1054,7 +1033,7 @@ static void make_strip(const kaps_city_weather_kind kinds[STRIP_DAYS], int days,
   if (shown >= days) shown = 0;
   kind = week[shown];
   const kaps_city_weather *sky_now = kaps_city_weather_of(kind);
-  const kaps_city_frame frame = {scene->width, scene->height, scene->skyline, 30};
+  const kaps_city_frame frame = {scene->width, scene->height, scene->skyline, 34};
   const double sun = kaps_city_height(minutes, rises[0], rises[1]);
   kaps_city_light light;
   kaps_city_light_at(sun, &scene->times, &light);
@@ -1109,13 +1088,13 @@ static void make_strip(const kaps_city_weather_kind kinds[STRIP_DAYS], int days,
     glDrawArrays(GL_POINTS, 0, STARS);
   }
   kaps_city_place sun_at = kaps_city_sun_place(minutes, rises[0], rises[1], &frame);
-  if (sun_at.height > -4) draw_sun(sun_at, 1 - 0.85 * dull);
   kaps_city_place moon_at = kaps_city_moon_place(minutes, rises[2], rises[3], &frame);
+  end_shapes();
+  if (sun_at.height > -4) draw_sun(sun_at, 1 - 0.85 * dull);
   if (moon_at.height > 0 && sun < 6) {
-    const double down = fmin(1, fmax(0, moon_at.y / (scene->height * 0.5)));
-    const double behind[3] = {top[0] + (horizon[0] - top[0]) * down, top[1] + (horizon[1] - top[1]) * down, top[2] + (horizon[2] - top[2]) * down};
-    draw_moon(moon_at, today != NULL && kaps_om_has(today->moon_phase) ? today->moon_phase : 0.62, behind, fmin(1, (6 - sun) / 8) * (1 - 0.85 * dull));
+    draw_moon(moon_at, today != NULL && kaps_om_has(today->moon_phase) ? today->moon_phase : 0.62, fmin(1, (6 - sun) / 8) * (1 - 0.85 * dull));
   }
+  begin_shapes();
   if (sky_now->fog > 0) { /* the sky's own haze: behind the clouds and the clock */
     GLfloat points[16], within[16];
     GLubyte colours[32];
@@ -1211,8 +1190,7 @@ static void make_strip(const kaps_city_weather_kind kinds[STRIP_DAYS], int days,
     for (int twin = 0; twin < 2; twin++) {
       if (scatter(car->id + twin * 100, 9) > out) continue;
       const double rest_y = car->at.y + car->at.h;
-      const double along = kaps_city_car_along(wall, rest_y, car->direction, twin ? car->twin : car->head, scene->vanish_y, scene->height);
-      const kaps_city_point base = kaps_city_along_track(car->at.x, rest_y, along, scene->vanish_x, scene->vanish_y, rest_y);
+      const kaps_city_point base = kaps_city_car_place(wall, car->at.x, rest_y, car->direction, twin ? car->twin : car->head, scene->vanish_x, scene->vanish_y, scene->height);
       const city_rect at = {(GLfloat)base.x, (GLfloat)(base.y - car->at.h * base.scale), (GLfloat)(car->at.w * base.scale), (GLfloat)(car->at.h * base.scale)};
       if (at.y > scene->height || at.x > scene->width || at.w < 1) continue;
       set_colour(tint, 1, 1);

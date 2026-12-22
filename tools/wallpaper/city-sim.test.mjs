@@ -49,65 +49,119 @@ test("city scene: the string lights are off by day and on from dusk, and stars o
   assert.equal(scene.light(-20, times).stars, 1);
 });
 
-test("city scene: the sun rises from behind the skyline, climbs to the top of the screen, rests there and sets again", () => {
+test("city scene: the sun rises straight up from behind the skyline, arcs over the top of the screen and sets on the other side", () => {
   const frame = { width: 320, height: 480, skyline: 210, top: 28 };
   const rise = scene.sunPlace(day.sunrise, day, frame);
-  const mid = scene.sunPlace(13 * 60, day, frame);
+  const noon = scene.sunPlace(13 * 60, day, frame);
   const set = scene.sunPlace(day.sunset, day, frame);
-  assert.ok(Math.abs(rise.y - frame.skyline) < 2 && Math.abs(set.y - frame.skyline) < 2);
-  assert.equal(mid.y, frame.top, "through the middle of the day the sun rests at the top of the screen");
-  assert.equal(scene.sunPlace(11 * 60, day, frame).y, frame.top);
-  assert.ok(scene.sunPlace(11 * 60, day, frame).x < mid.x, "and keeps drifting across while it rests");
-  assert.ok(rise.x !== set.x, "it rises and sets on different sides");
+  assert.ok(Math.abs(rise.y - frame.skyline) < 0.01 && Math.abs(set.y - frame.skyline) < 0.01, "it rises and sets on the skyline's row");
+  assert.ok(Math.abs(noon.y - frame.top) < 0.01, "at the middle of the day it is at the top of the screen");
+  assert.ok(Math.abs(noon.x - (rise.x + set.x) / 2) < 0.01 && rise.x < set.x, "half way across, having risen on one side to set on the other");
+  const early = scene.sunPlace(day.sunrise + 30, day, frame);
+  assert.ok(rise.y - early.y > 3 * (early.x - rise.x), "at first it climbs far more than it drifts: it comes up from behind the buildings");
+  let last = rise;
+  for (let minutes = day.sunrise + 10; minutes <= 13 * 60; minutes += 10) {
+    const now = scene.sunPlace(minutes, day, frame);
+    assert.ok(now.y < last.y && now.x > last.x, "all morning it keeps climbing and crossing: never a flat slide");
+    last = now;
+  }
+  const late = scene.sunPlace(13 * 60 + 200, day, frame);
+  const mirror = scene.sunPlace(13 * 60 - 200, day, frame);
+  assert.ok(Math.abs(late.y - mirror.y) < 0.01, "the afternoon mirrors the morning");
+  const night = scene.sunPlace(1 * 60, day, frame);
+  assert.ok(night.y > frame.skyline, "at night it is below the skyline, behind the city");
+  const justDown = scene.sunPlace(day.sunset + 1, day, frame);
+  assert.ok(Math.abs(justDown.x - set.x) < 2 && Math.abs(justDown.y - set.y) < 2, "and it goes down without a jump");
 });
 
 test("city scene: a train waits through the minute, leaves when the minute changes, and the next one arrives", () => {
-  assert.deepEqual(scene.trains(30), [{ along: 0 }], "mid-minute one train stands at rest");
+  assert.deepEqual(scene.trains(45), [{ along: 0 }], "mid-minute one train stands at rest");
   const turn = scene.trains(0);
   assert.equal(turn.length, 2, "as the minute turns one train leaves and one approaches");
   assert.equal(turn[0].along, 0, "the leaving train starts from rest, without a jump");
   assert.ok(turn[1].along > 5, "the next train is still far down the line");
   assert.ok(scene.trains(3)[0].along < 0, "the old train pulls toward the balcony");
-  const arrived = scene.trains(scene.TRAIN_ARRIVED);
-  assert.deepEqual(arrived, [{ along: 0 }]);
-  let last = scene.trains(0)[1].along;
-  for (let s = 0.1; s < scene.TRAIN_ARRIVED; s += 0.1) {
-    const next = scene.trains(s).at(-1).along;
-    assert.ok(next <= last + 1e-9, "the arriving train only comes closer");
-    last = next;
-  }
+  assert.ok(Math.abs(scene.trains(scene.TRAIN_LEAVE - 0.001)[0].along - scene.TRAIN_GONE) < 0.01, "and is past the balcony by the time it is dropped");
+  assert.deepEqual(scene.trains(scene.TRAIN_ARRIVED), [{ along: 0 }]);
 });
 
-test("city scene: a train drawn farther down the line shrinks toward the vanishing point", () => {
+test("city scene: a train moves as a heavy thing does: it pulls away gently, comes in at a steady speed and brakes to a stop", () => {
+  const step = 0.05;
+  const leaving = [];
+  for (let s = 0; s < scene.TRAIN_LEAVE - step; s += step) leaving.push(scene.trains(s)[0].along);
+  for (let i = 2; i < leaving.length; i++) {
+    const gain = leaving[i] - 2 * leaving[i - 1] + leaving[i - 2];
+    assert.ok(Math.abs(gain - (leaving[2] - 2 * leaving[1] + leaving[0])) < 1e-9, "the leaving train gains speed evenly");
+  }
+  const coming = [];
+  for (let s = 0; s <= scene.TRAIN_ARRIVED + step; s += step) coming.push(scene.trains(s).at(-1).along);
+  let fastest = 0;
+  for (let i = 1; i < coming.length; i++) {
+    const speed = (coming[i - 1] - coming[i]) / step;
+    assert.ok(speed >= -1e-9, "the arriving train only comes closer");
+    if (i > 1) assert.ok(Math.abs(speed - (coming[i - 2] - coming[i - 1]) / step) < 0.01, "and its speed never jumps");
+    fastest = Math.max(fastest, speed);
+  }
+  assert.ok(Math.abs(fastest - scene.TRAIN_SPEED) < 1e-6, "it cruises at one speed");
+  assert.ok(Math.abs((coming.at(-3) - coming.at(-2)) / step) < 0.02, "and has all but stopped as it reaches its place");
+});
+
+test("city scene: a solid thing on the line keeps its shape as it moves", () => {
   const vanish = { x: 100, y: 200 };
-  const rest = { x: 300, y: 400 };
-  const still = scene.alongTrack(rest, 0, vanish, 400);
-  assert.deepEqual([still.x, still.y, still.scale], [300, 400, 1], "at rest nothing moves");
-  const far = scene.alongTrack(rest, 9, vanish, 400);
-  assert.ok(Math.abs(far.x - 120) < 0.01 && Math.abs(far.y - 220) < 0.01, "ten times farther is a tenth of the way from the vanishing point");
-  assert.equal(far.scale, 0.1);
-  const near = scene.alongTrack(rest, -0.5, vanish, 400);
-  assert.equal(near.scale, 2);
+  const onScreen = (front, zeta, along) => {
+    const point = scene.solid(front, zeta, along, vanish);
+    return { x: point.x / point.w, y: point.y / point.w };
+  };
+  // The front face of a train: four corners, all as deep as each other.
+  const face = [{ x: 300, y: 380 }, { x: 340, y: 380 }, { x: 340, y: 420 }, { x: 300, y: 420 }];
+  assert.deepEqual(face.map((corner) => onScreen(corner, 1, 0)), face, "at rest every point is where it was drawn");
+  for (const along of [-0.5, 3, 9]) {
+    const moved = face.map((corner) => onScreen(corner, 1, along));
+    const wide = moved[1].x - moved[0].x;
+    const high = moved[3].y - moved[0].y;
+    assert.ok(Math.abs(wide - 40 / (1 + along)) < 1e-9 && Math.abs(high - 40 / (1 + along)) < 1e-9, "the face stays a square, only bigger or smaller");
+    assert.ok(Math.abs(moved[0].y - moved[1].y) < 1e-9 && Math.abs(moved[1].x - moved[2].x) < 1e-9, "and stays upright");
+  }
+  // A point half a train back along the roof: twice as deep as the front at rest.
+  const tail = onScreen(face[0], 2, 0);
+  assert.deepEqual(tail, { x: 200, y: 290 }, "a point twice as deep is drawn half as far from the vanishing point");
+  for (const along of [-0.5, 0, 4]) {
+    const head = onScreen(face[0], 1, along);
+    const back = onScreen(face[0], 2, along);
+    const slope = (p) => (p.y - vanish.y) / (p.x - vanish.x);
+    assert.ok(Math.abs(slope(head) - slope(back)) < 1e-9, "the roof's edge stays on its own line to the vanishing point");
+    const depth = (p) => (face[0].x - vanish.x) / (p.x - vanish.x);
+    assert.ok(Math.abs(depth(back) - depth(head) - 1) < 1e-9, "and the train stays the same length in depth, wherever it is");
+  }
+  const far = onScreen(face[2], 1, 999);
+  assert.ok(Math.hypot(far.x - vanish.x, far.y - vanish.y) < 0.4, "far down the line it shrinks into the vanishing point");
+  assert.ok(scene.solid(face[0], 1, -1.2, vanish).w < 0, "past the eye it is behind the viewer, which the drawing clips");
 });
 
-test("city scene: a car loops along the avenue, slow far away and fast close by", () => {
+test("city scene: a car drives its lane at a steady speed and keeps its shape", () => {
   const vanish = { x: 428, y: 852 };
-  const car = { restY: 1500, direction: -1, head: 0 };
+  const bottom = 2000;
+  const car = { x: 700, restY: 1500, direction: -1, head: 0 };
+  const start = scene.carPlace(0, car, vanish, bottom);
+  assert.ok(Math.abs(start.x - 700) < 1e-9 && Math.abs(start.y - 1500) < 1e-9 && Math.abs(start.scale - 1) < 1e-9, "it starts where it is drawn, at its drawn size");
+  const depth = (place) => bottom / (place.y - vanish.y); // how far away it is
+  const a = scene.carPlace(0, car, vanish, bottom);
+  const b = scene.carPlace(1, car, vanish, bottom);
+  const c = scene.carPlace(2, car, vanish, bottom);
+  assert.ok(Math.abs((depth(a) - depth(b)) - (depth(b) - depth(c))) < 1e-9, "equal times, equal distances along the road");
+  assert.ok(Math.abs(depth(a) - depth(b) - scene.CAR_SPEED) < 1e-9);
+  assert.ok(c.y - b.y > b.y - a.y && b.y > a.y, "so toward the balcony it moves down the screen, faster as it nears");
+  const away = scene.carPlace(1, { ...car, direction: 1 }, vanish, bottom);
+  assert.ok(away.y < 1500 && away.scale < 1, "the other way it climbs the screen and shrinks");
   let seen = 0;
-  for (let second = 0; second < 600; second += 5) {
-    if (scene.alongTrack({ x: 700, y: 1500 }, scene.carAlong(second, car, vanish, 2000), vanish, 1500).y > vanish.y + 150) seen++;
+  for (let second = 0; second < 600; second += 3) {
+    const place = scene.carPlace(second, car, vanish, bottom);
+    assert.ok(Math.abs((place.x - vanish.x) / (place.y - vanish.y) - (700 - vanish.x) / (1500 - vanish.y)) < 1e-9, "it never leaves its lane");
+    assert.ok(Math.abs(place.scale - (place.y - vanish.y) / (1500 - vanish.y)) < 1e-9, "its size is its distance and nothing else");
+    assert.ok(place.y > vanish.y + 0.05 * bottom && place.y < bottom * 1.2, `it stays on the avenue (${place.y})`);
+    if (place.y > vanish.y + 0.1 * bottom && place.y < bottom) seen++;
   }
-  assert.ok(seen > 60, "it spends most of its loop where it can be seen, not as a dot at the far end");
-  assert.ok(Math.abs(scene.carAlong(0, car, vanish, 2000)) < 1e-9, "it starts where it is drawn");
-  const near = scene.alongTrack({ x: 700, y: 1500 }, scene.carAlong(1, car, vanish, 2000), vanish, 1500).y - 1500;
-  const farCar = { restY: 1100, direction: -1, head: 0 };
-  const far = scene.alongTrack({ x: 560, y: 1100 }, scene.carAlong(1, farCar, vanish, 2000), vanish, 1100).y - 1100;
-  assert.ok(near > far && far > 0, "toward the balcony is down the screen, faster when close");
-  for (let second = 0; second < 600; second += 7) {
-    const along = scene.carAlong(second, car, vanish, 2000);
-    const y = scene.alongTrack({ x: 700, y: 1500 }, along, vanish, 1500).y;
-    assert.ok(y > vanish.y + 30 && y < 2000 + 90, `the car stays on the avenue (${y})`);
-  }
+  assert.ok(seen > 60, "it spends a fair share of its loop where it can be seen");
 });
 
 test("city scene: there is less traffic at night", () => {
@@ -245,4 +299,37 @@ test("city scene: a billboard shows a short number or nothing", () => {
   assert.equal(scene.panelText("unread", { unread: 0 }), "");
   assert.equal(scene.panelText("unread", { unread: 4 }), "4");
   assert.equal(scene.panelText("unread", { unread: 23 }), "9+");
+});
+
+// The preview's local server: only this Mac's own browser, only the preview's folders.
+test("city preview server: only a request addressed to this Mac is answered", async () => {
+  const { hostAllowed } = await import("./city/sim/serve.mjs");
+  assert.equal(hostAllowed("127.0.0.1:8766", 8766), true);
+  assert.equal(hostAllowed("localhost:8766", 8766), true);
+  assert.equal(hostAllowed("LOCALHOST:8766", 8766), true);
+  assert.equal(hostAllowed("rebound.example:8766", 8766), false);
+  assert.equal(hostAllowed("127.0.0.1:9999", 8766), false);
+  assert.equal(hostAllowed("127.0.0.1.example:8766", 8766), false);
+  assert.equal(hostAllowed(undefined, 8766), false);
+});
+
+test("city preview server: only the preview's own folders are served", async () => {
+  const { fileFor } = await import("./city/sim/serve.mjs");
+  const root = "/repo";
+  assert.equal(fileFor(root, "/tools/wallpaper/city/sim/index.html?t=720"), "/repo/tools/wallpaper/city/sim/index.html");
+  assert.equal(fileFor(root, "/build/wallpaper/city/portrait/manifest.json"), "/repo/build/wallpaper/city/portrait/manifest.json");
+  for (const refused of [
+    "/AGENTS.md",
+    "/.env",
+    "/.git/config",
+    "/tools/wallpaper/city/build_plates.py",
+    "/tools/wallpaper/city/sim/../../../../.env",
+    "/tools/wallpaper/city/sim/%2e%2e/%2e%2e/look.json",
+    "/tools/wallpaper/city/simulator/x.html",
+    "/build/wallpaper/city/../../../.env",
+    "/build/wallpaper/cityscape/x.png",
+    "/tools/wallpaper/city/sim/%zz",
+  ]) {
+    assert.equal(fileFor(root, refused), null, refused);
+  }
 });
