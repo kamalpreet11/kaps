@@ -96,7 +96,7 @@ node tools/wallpaper/city/sim/serve.mjs
    - `-initWithServices:stateDirectory:` gets its own folder, `/var/mobile/Library/Kaps/services/<id>/`. Load what it saved there.
    - `-start` and `-stop` come when Kaps comes to the front unlocked and when it locks or leaves. Start timers in one, stop them in the other; a request already under way may finish.
    - Post `KapsServiceDidChangeNotification`, with the service as the object, whenever its data changes.
-4. **Use `KapsHTTPS`** for the network. It runs requests one at a time in the background and calls back on the main thread, so the screen never waits.
+4. **Use `KapsHTTPS`** for the network. It runs requests one at a time in the background and calls back on the main thread, so the screen never waits. For a request that can take minutes, use `+fetchAlongside:`, which doesn't hold up the others.
 5. **Keep secrets out of the repository.** Hosts, passwords and certificate paths go in `kaps.conf` on the iPod, read with `lib/kaps/config.c`. See [Connecting Kaps to the platform](connecting-to-the-platform.md).
 6. **Map the id to the class** in `service_class()` in `app/KapsServices.m`. An id with no class is logged at launch and skipped.
 7. **If it has settings,** give it a row in Settings. `app/KapsSettingsController.m` has a fixed list of service rows (`ROW_NETWORK`, `ROW_WEATHER`) and treats every row after Network as Weather, so add a `ROW_` value before `SERVICE_ROWS` and a branch for it in both `-tableView:cellForRowAtIndexPath:` and `-tableView:didSelectRowAtIndexPath:`.

@@ -21,7 +21,8 @@
 @end
 
 /* HTTPS through Kaps's own TLS stack. Requests run one at a time on a
- * background queue; the completion block runs on the main thread. */
+ * background queue, except those sent alongside it; the completion block runs
+ * on the main thread. */
 @interface KapsHTTPS : NSObject
 
 /* The CA bundle inside the app. */
@@ -35,5 +36,16 @@
           key:(NSString *)keyPath
       timeout:(int)timeoutMs
    completion:(void (^)(KapsHTTPSResult *result))completion;
+
+/* The same, without waiting for other requests or making them wait: for one
+ * that may take minutes. */
++ (void)fetchAlongside:(NSString *)url
+                method:(NSString *)method
+               headers:(NSDictionary *)headers
+                  body:(NSData *)body
+            clientCert:(NSString *)certPath
+                   key:(NSString *)keyPath
+               timeout:(int)timeoutMs
+            completion:(void (^)(KapsHTTPSResult *result))completion;
 
 @end

@@ -36,6 +36,18 @@ typedef struct {
  * first appear. Returns how many were written to `out`. */
 size_t kaps_config_checks(const kaps_config *config, const char *dir, kaps_check *out, size_t max);
 
+/* How to reach the agent: `agent.url`, `agent.secret`, `agent.cert` and
+ * `agent.key`, with paths as for a check. */
+typedef struct {
+  char url[512];
+  char secret[512];
+  char cert[512];
+  char key[512];
+} kaps_agent;
+
+/* Returns 1 when all four are set, and 0 otherwise. */
+int kaps_config_agent(const kaps_config *config, const char *dir, kaps_agent *out);
+
 /* What may be shown or logged about a secret: "set, 24 characters" or "not set". */
 void kaps_config_mask(const char *secret, char *buf, size_t size);
 

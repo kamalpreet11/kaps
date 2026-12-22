@@ -20,7 +20,7 @@ Kaps is one screen of pages around Home, moved between with swipes. `KapsShellCo
 flowchart TB
   HOME[Home: wallpaper + clock]
   HOME -- "swipe down" --> SYS[System]
-  HOME -- "swipe up" --> IN[Input, placeholder]
+  HOME -- "swipe up" --> IN[Input: the chat]
   HOME -- "swipe left" --> R[Right app slot]
   HOME -- "swipe right" --> L[Left app slot]
 ```
@@ -33,17 +33,20 @@ flowchart TB
 | Navigation rule | Which page a swipe or the Home button leads to, and the edge each page slides in from | `lib/kaps/nav.c` |
 | Home | The wallpaper at the back, the time and date on top, redrawn just after each minute starts, on a significant time change and on a locale change | `app/KapsHomeView.m`, `lib/kaps/clock.c` |
 | App slots | The app id in each side slot, and the registry of apps | `lib/kaps/slots.c`, `app/KapsAppPages.m` |
-| Placeholders | A title and one line of text, for Input and for slots with no app | `app/KapsPlaceholderView.m` |
+| Input | The chat with the agent | `app/KapsChatView.m` ([The chat with the agent](agent-chat.md)) |
+| Placeholders | A title and one line of text, for slots with no app | `app/KapsPlaceholderView.m` |
 | Wallpapers | The registry, the view class for each id, the saved choice and the System → Wallpapers screen | `lib/kaps/wallpapers.c`, `app/KapsWallpapers.m` |
 
 | Swipe from Home | Page | Slides in from |
 | --- | --- | --- |
-| Up | Input, a reserved placeholder | Bottom |
+| Up | Input, the chat with the agent | Bottom |
 | Down | System | Top |
 | Left | Right app slot | Right |
 | Right | Left app slot | Left |
 
 The opposite swipe, or the Home button, slides the page back out. A side page never leads straight to another side page. Leaving System resets it to its top list.
+
+On Input a swipe counts only when it starts on the title bar, because the messages below it scroll. The shell asks the chat page about each touch before its swipe recognizers see it. A page that closes takes the keyboard with it.
 
 ### App slots
 

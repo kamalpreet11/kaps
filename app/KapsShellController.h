@@ -7,7 +7,7 @@
 
 /* The page shell: Home in the middle and one page on each swipe, following
  * the rules in lib/kaps/nav.c. */
-@interface KapsShellController : UIViewController {
+@interface KapsShellController : UIViewController <UIGestureRecognizerDelegate> {
   KapsPower *power;
   KapsCoreServices *services;
   KapsHomeView *home;

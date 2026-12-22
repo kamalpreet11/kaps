@@ -75,7 +75,8 @@ HOST_CFLAGS := -Wall -Werror -Ilib/kaps $(DEFINES) $(MBED_FLAGS)
 
 LIB_MODULES := version redirect nav slots clock power brightness \
                buf json url neterr http tls https config services \
-               weather_codes weather openmeteo forecast_text wallpapers city_scene
+               weather_codes weather openmeteo forecast_text wallpapers city_scene \
+               chat_queue chat_protocol chat_store
 LIB_SRC     := $(patsubst %,lib/kaps/%.c,$(LIB_MODULES))
 HOST_TESTS  := $(patsubst %,$(BUILD)/host/%_test,$(LIB_MODULES))
 
@@ -83,7 +84,7 @@ HOST_TESTS  := $(patsubst %,$(BUILD)/host/%_test,$(LIB_MODULES))
 # that make builds (fetching Mbed TLS first) and then reads, for the goals that
 # compile code.
 MBED_LIST := $(BUILD)/mbedtls-sources.mk
-ifneq ($(filter build test install all $(BUILD)/%,$(or $(MAKECMDGOALS),build)),)
+ifneq ($(filter build test install reload all $(BUILD)/%,$(or $(MAKECMDGOALS),build)),)
 -include $(MBED_LIST)
 endif
 MBED_IOS_OBJ  := $(patsubst %,$(OBJ)/ios/mbedtls/%.o,$(MBED_SRC))
@@ -95,7 +96,8 @@ APP_SRC   := app/main.m app/KapsAppDelegate.m app/KapsShellController.m app/Kaps
              app/KapsSettingsController.m app/KapsPowerController.m app/KapsPower.m \
              app/KapsLightSensor.m app/KapsScreenshot.m app/KapsServices.m app/KapsHTTPS.m \
              app/KapsNetworkService.m app/KapsNetworkController.m app/KapsWeatherService.m \
-             app/KapsWeatherController.m app/KapsWallpapers.m app/KapsCityWallpaper.m $(LIB_SRC)
+             app/KapsWeatherController.m app/KapsChatService.m app/KapsChatView.m \
+             app/KapsWallpapers.m app/KapsCityWallpaper.m $(LIB_SRC)
 # Each wallpaper's own pictures, copied into the app as they are.
 WALLPAPER_FILES := $(shell find app/wallpapers -type f 2>/dev/null)
 APP_WALLPAPERS  := $(patsubst app/%,$(APP)/%,$(WALLPAPER_FILES))
@@ -200,9 +202,9 @@ $(BUILD)/host/libkaps.a: $(patsubst %,$(BUILD)/host/obj/%.o,$(LIB_SRC))
 $(BUILD)/host/libmbed.a: $(MBED_HOST_OBJ)
 	rm -f $@ && ar crs $@ $^
 
-$(BUILD)/host/%_test: lib/kaps/tests/%_test.c lib/kaps/tests/check.h $(HOST_LIBS)
+$(BUILD)/host/%_test: lib/kaps/tests/%_test.c lib/kaps/tests/check.h $(HOST_LIBS) $(CA_BUNDLE)
 	mkdir -p $(dir $@)
-	$(HOST_CC) $(HOST_CFLAGS) $< $(HOST_LIBS) -o $@
+	$(HOST_CC) $(HOST_CFLAGS) -DKAPS_TEST_CA=\"$(CA_BUNDLE)\" $< $(HOST_LIBS) -o $@
 
 $(BUILD)/host/kaps-fetch: $(BUILD)/host/obj/tools/kaps-fetch/kaps-fetch.c.o $(HOST_LIBS)
 	$(HOST_CC) $^ -o $@

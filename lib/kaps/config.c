@@ -86,6 +86,17 @@ size_t kaps_config_checks(const kaps_config *config, const char *dir, kaps_check
   return n;
 }
 
+int kaps_config_agent(const kaps_config *config, const char *dir, kaps_agent *out) {
+  const char *url = kaps_config_get(config, "agent.url");
+  const char *secret = kaps_config_get(config, "agent.secret");
+  memset(out, 0, sizeof *out);
+  if (url) snprintf(out->url, sizeof out->url, "%s", url);
+  if (secret) snprintf(out->secret, sizeof out->secret, "%s", secret);
+  resolve(out->cert, sizeof out->cert, dir, kaps_config_get(config, "agent.cert"));
+  resolve(out->key, sizeof out->key, dir, kaps_config_get(config, "agent.key"));
+  return out->url[0] && out->secret[0] && out->cert[0] && out->key[0];
+}
+
 void kaps_config_mask(const char *secret, char *buf, size_t size) {
   if (secret == NULL || secret[0] == '\0') snprintf(buf, size, "not set");
   else snprintf(buf, size, "set, %lu characters", (unsigned long)strlen(secret));

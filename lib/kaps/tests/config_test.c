@@ -39,6 +39,21 @@ int main(void) {
   kaps_config_parse("", 0, &empty);
   expect_int("with no config, only Open-Meteo is checked", (long)kaps_config_checks(&empty, "/d", checks, 8), 1);
 
+  const char *with_agent =
+      "agent.url = https://agent.example.com/webhook/kaps\nagent.secret = s3cret\n"
+      "agent.cert = mqtt/client.pem\nagent.key = /abs/client.key\n";
+  kaps_config a;
+  kaps_agent agent;
+  kaps_config_parse(with_agent, strlen(with_agent), &a);
+  expect_int("the agent is set up when all four lines are there", kaps_config_agent(&a, "/d", &agent), 1);
+  expect_str("its address", agent.url, "https://agent.example.com/webhook/kaps");
+  expect_str("its secret", agent.secret, "s3cret");
+  expect_str("its certificate, from the folder", agent.cert, "/d/mqtt/client.pem");
+  expect_str("its key", agent.key, "/abs/client.key");
+  kaps_config_parse(with_agent, strlen(with_agent) - 30, &a);
+  expect_int("the agent isn't set up with a line missing", kaps_config_agent(&a, "/d", &agent), 0);
+  expect_int("nor with no lines", kaps_config_agent(&empty, "/d", &agent), 0);
+
   char masked[64];
   kaps_config_mask(kaps_config_get(&c, "secret.token"), masked, sizeof masked);
   expect_str("a secret is shown only as its length", masked, "set, 10 characters");

@@ -1,8 +1,9 @@
 #import "KapsShellController.h"
 
 #import "KapsAppPages.h"
+#import "KapsChatView.h"
 #import "KapsHomeView.h"
-#import "KapsPlaceholderView.h"
+#import "KapsServices.h"
 #import "KapsSystemController.h"
 
 #define SLIDE_SECONDS 0.3
@@ -71,6 +72,7 @@ static CGRect offscreen_frame(kaps_page page, CGRect bounds) {
     UISwipeGestureRecognizer *swipe =
         [[[UISwipeGestureRecognizer alloc] initWithTarget:self action:@selector(swiped:)] autorelease];
     swipe.direction = directions[i];
+    swipe.delegate = self;
     [view addGestureRecognizer:swipe];
   }
   self.view = view;
@@ -84,9 +86,7 @@ static CGRect offscreen_frame(kaps_page page, CGRect bounds) {
   CGRect frame = self.view.bounds;
   switch (page) {
     case KAPS_PAGE_INPUT:
-      view = [[[KapsPlaceholderView alloc] initWithFrame:frame
-                                                   title:@"Input"
-                                                  detail:@"Reserved for text and voice."] autorelease];
+      view = [[[KapsChatView alloc] initWithFrame:frame service:[services serviceWithId:@"chat"]] autorelease];
       break;
     case KAPS_PAGE_SLOT_LEFT: view = [KapsAppPages viewForAppId:slots.left frame:frame]; break;
     case KAPS_PAGE_SLOT_RIGHT: view = [KapsAppPages viewForAppId:slots.right frame:frame]; break;
@@ -99,6 +99,13 @@ static CGRect offscreen_frame(kaps_page page, CGRect bounds) {
   }
   [pages setObject:view forKey:key];
   return view;
+}
+
+/* The chat scrolls, so a swipe there counts only on its title bar. */
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)recognizer shouldReceiveTouch:(UITouch *)touch {
+  if (current != KAPS_PAGE_INPUT) return YES;
+  KapsChatView *chat = (KapsChatView *)[self viewForPage:KAPS_PAGE_INPUT];
+  return [chat swipeClosesFrom:[touch locationInView:chat]];
 }
 
 - (void)swiped:(UISwipeGestureRecognizer *)swipe {
@@ -118,6 +125,7 @@ static CGRect offscreen_frame(kaps_page page, CGRect bounds) {
   if (next == KAPS_PAGE_HOME) {
     /* Slide the side page back out past its edge. */
     UIView *page = [self viewForPage:leaving];
+    [page endEditing:YES]; /* the keyboard leaves with the page */
     moving = YES;
     [UIView animateWithDuration:animated ? SLIDE_SECONDS : 0
         animations:^{ page.frame = offscreen_frame(leaving, bounds); }

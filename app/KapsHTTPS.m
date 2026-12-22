@@ -63,6 +63,45 @@ static dispatch_queue_t network_queue(void) {
           key:(NSString *)keyPath
       timeout:(int)timeoutMs
    completion:(void (^)(KapsHTTPSResult *result))completion {
+  [self fetch:url
+           on:network_queue()
+       method:method
+      headers:headers
+         body:body
+   clientCert:certPath
+          key:keyPath
+      timeout:timeoutMs
+   completion:completion];
+}
+
++ (void)fetchAlongside:(NSString *)url
+       method:(NSString *)method
+      headers:(NSDictionary *)headers
+         body:(NSData *)body
+   clientCert:(NSString *)certPath
+          key:(NSString *)keyPath
+      timeout:(int)timeoutMs
+   completion:(void (^)(KapsHTTPSResult *result))completion {
+  [self fetch:url
+           on:dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0)
+       method:method
+      headers:headers
+         body:body
+   clientCert:certPath
+          key:keyPath
+      timeout:timeoutMs
+   completion:completion];
+}
+
++ (void)fetch:(NSString *)url
+           on:(dispatch_queue_t)queue
+       method:(NSString *)method
+      headers:(NSDictionary *)headers
+         body:(NSData *)body
+   clientCert:(NSString *)certPath
+          key:(NSString *)keyPath
+      timeout:(int)timeoutMs
+   completion:(void (^)(KapsHTTPSResult *result))completion {
   /* Copies everything the background block needs, so nothing is shared. */
   NSString *ca = [[self caBundlePath] copy];
   url = [url copy];
@@ -72,7 +111,7 @@ static dispatch_queue_t network_queue(void) {
   certPath = [certPath copy];
   keyPath = [keyPath copy];
   completion = [completion copy];
-  dispatch_async(network_queue(), ^{
+  dispatch_async(queue, ^{
     NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
     NSUInteger count = [headers count];
     kaps_http_header *list = count ? calloc(count, sizeof *list) : NULL;

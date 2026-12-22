@@ -6,6 +6,7 @@ int main(void) {
   expect_true("at least one service is registered", kaps_service_count() >= 1);
   expect_str("the network service is registered", kaps_service_lookup("network")->title, "Network");
   expect_str("the weather service is registered", kaps_service_lookup("weather")->title, "Weather");
+  expect_str("the chat service is registered", kaps_service_lookup("chat")->title, "Chat");
   expect_true("an unknown id is NULL", kaps_service_lookup("nope") == NULL);
   expect_true("a NULL id is NULL", kaps_service_lookup(NULL) == NULL);
   expect_true("an index past the end is NULL", kaps_service_at(kaps_service_count()) == NULL);
