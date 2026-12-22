@@ -21,8 +21,6 @@
   BOOL running;
   int turn;              /* 0 upright, 1 landscape with Home on the right, -1 with Home on the left */
   BOOL billboards;       /* the wallpaper's own setting */
-  kaps_city_pet pet;     /* where the pet is in its routine */
-  BOOL settled;          /* the pet has taken its place since the wallpaper started */
   double wetness;        /* how far the rain picture has come in, 0 to 1 */
   double whiteness;      /* the same for snow */
   CFAbsoluteTime lastFrame;

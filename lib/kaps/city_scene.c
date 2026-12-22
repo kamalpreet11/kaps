@@ -51,6 +51,14 @@ kaps_city_place kaps_city_moon_place(double minutes, double moonrise, double moo
   return kaps_city_place_of(minutes, moonrise, moonset, frame, 0.88, 0.45);
 }
 
+int kaps_city_moon_picture(double phase, int count) {
+  if (count <= 0) return -1;
+  if (!isfinite(phase)) phase = 0.62;
+  phase -= floor(phase); /* now 0 up to 1 */
+  int which = (int)floor(phase * count + 0.5) % count;
+  return which < 0 || which >= count ? 0 : which;
+}
+
 /* --- light --- */
 
 void kaps_city_light_at(double sun, const kaps_city_times *times, kaps_city_light *out) {
@@ -177,57 +185,6 @@ size_t kaps_city_cloud_field(double seconds, double cover, const kaps_city_frame
     }
   }
   return written;
-}
-
-/* --- the pet --- */
-
-kaps_city_pet_pose kaps_city_pet_wants(double minutes, const kaps_city_weather *weather) {
-  /* Asleep through the night, up for sunrise and sunset, naps late morning and afternoon, in for meals. */
-  static const struct {
-    double from;
-    kaps_city_pet_pose wants;
-  } routine[] = {
-      {0, KAPS_CITY_PET_SLEEP},        {6 * 60 + 30, KAPS_CITY_PET_SIT},  {8 * 60, KAPS_CITY_PET_AWAY},
-      {10 * 60, KAPS_CITY_PET_SLEEP},  {13 * 60, KAPS_CITY_PET_AWAY},     {15 * 60, KAPS_CITY_PET_SLEEP},
-      {18 * 60, KAPS_CITY_PET_SIT},    {19 * 60 + 30, KAPS_CITY_PET_AWAY}, {20 * 60 + 15, KAPS_CITY_PET_SIT},
-      {22 * 60, KAPS_CITY_PET_SLEEP},
-  };
-  if (weather != NULL && (weather->wet > 0 || weather->snow > 0)) return KAPS_CITY_PET_AWAY;
-  kaps_city_pet_pose wants = routine[0].wants;
-  for (size_t i = 0; i < sizeof routine / sizeof routine[0]; i++) {
-    if (minutes >= routine[i].from) wants = routine[i].wants;
-  }
-  return wants;
-}
-
-kaps_city_pet kaps_city_pet_step(kaps_city_pet pet, kaps_city_pet_pose wants, double seconds) {
-  kaps_city_pet next = {pet.pose, pet.time + seconds};
-#define TO(new_pose) ((kaps_city_pet){(new_pose), 0})
-  switch (pet.pose) {
-    case KAPS_CITY_PET_STRETCH:
-      if (next.time >= KAPS_CITY_PET_STRETCH_SECONDS) return TO(wants == KAPS_CITY_PET_AWAY ? KAPS_CITY_PET_WALK_OUT : KAPS_CITY_PET_SIT);
-      return next;
-    case KAPS_CITY_PET_WALK_OUT:
-      return next.time >= KAPS_CITY_PET_WALK_SECONDS ? TO(KAPS_CITY_PET_AWAY) : next;
-    case KAPS_CITY_PET_WALK_IN:
-      return next.time >= KAPS_CITY_PET_WALK_SECONDS ? TO(KAPS_CITY_PET_SIT) : next;
-    case KAPS_CITY_PET_AWAY:
-      return wants == KAPS_CITY_PET_AWAY ? next : TO(KAPS_CITY_PET_WALK_IN);
-    case KAPS_CITY_PET_SLEEP:
-      return wants == KAPS_CITY_PET_SLEEP ? next : TO(KAPS_CITY_PET_STRETCH);
-    default: /* sitting */
-      if (wants == KAPS_CITY_PET_AWAY) return TO(KAPS_CITY_PET_WALK_OUT);
-      if (wants == KAPS_CITY_PET_SLEEP && next.time >= KAPS_CITY_PET_SETTLE_SECONDS) return TO(KAPS_CITY_PET_SLEEP);
-      return next;
-  }
-#undef TO
-}
-
-kaps_city_pet_walk kaps_city_pet_walk_of(kaps_city_pet pet) {
-  double along = pet.time / KAPS_CITY_PET_WALK_SECONDS;
-  if (along > 1) along = 1;
-  kaps_city_pet_walk walk = {pet.pose == KAPS_CITY_PET_WALK_IN ? 1 - along : along, (int)floor(pet.time * 4) % 2};
-  return walk;
 }
 
 /* --- the billboards --- */

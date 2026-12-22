@@ -12,18 +12,6 @@ static const kaps_city_times times = {
 static const double sunrise = 6 * 60, sunset = 20 * 60;
 static const kaps_city_frame frame = {320, 480, 210, 28};
 
-/* Runs the pet for `seconds` in small steps and writes the poses it passes through, as digits. */
-static kaps_city_pet watch(kaps_city_pet pet, kaps_city_pet_pose wants, double seconds, char *seen, size_t size) {
-  size_t count = 0;
-  seen[count++] = (char)('0' + pet.pose);
-  for (double t = 0; t < seconds; t += 0.1) {
-    pet = kaps_city_pet_step(pet, wants, 0.1);
-    if (seen[count - 1] != (char)('0' + pet.pose) && count + 1 < size) seen[count++] = (char)('0' + pet.pose);
-  }
-  seen[count] = '\0';
-  return pet;
-}
-
 int main(void) {
   /* The sun. */
   expect_near("the sun is on the horizon at sunrise", kaps_city_height(sunrise, sunrise, sunset), 0, 0.01);
@@ -56,6 +44,17 @@ int main(void) {
   expect_true("at night it is below the skyline, behind the city", kaps_city_sun_place(60, sunrise, sunset, &frame).y > frame.skyline);
   kaps_city_place just_down = kaps_city_sun_place(sunset + 1, sunrise, sunset, &frame);
   expect_true("and it goes down without a jump", fabs(just_down.x - set.x) < 2 && fabs(just_down.y - set.y) < 2);
+
+  /* Which of the moon's pictures to show: never one that isn't there, whatever the weather service sent. */
+  expect_int("a new moon is the first picture", kaps_city_moon_picture(0, 8), 0);
+  expect_int("a full moon is the fifth", kaps_city_moon_picture(0.5, 8), 4);
+  expect_int("just before new wraps round to the first", kaps_city_moon_picture(0.98, 8), 0);
+  expect_int("a phase past one wraps", kaps_city_moon_picture(1.5, 8), 4);
+  expect_int("a negative phase wraps", kaps_city_moon_picture(-0.25, 8), 6);
+  expect_int("a huge phase stays inside", kaps_city_moon_picture(1e30, 8) >= 0 && kaps_city_moon_picture(1e30, 8) < 8, 1);
+  expect_int("a phase that is not a number is a gibbous moon", kaps_city_moon_picture(NAN, 8), 5);
+  expect_int("infinity too", kaps_city_moon_picture(INFINITY, 8), 5);
+  expect_int("no pictures, no moon", kaps_city_moon_picture(0.5, 0), -1);
 
   /* Light. */
   kaps_city_light light;
@@ -244,43 +243,6 @@ int main(void) {
   expect_true("more cover means more clouds", kaps_city_cloud_field(0, 1, &frame, 18, field, KAPS_CITY_MAX_CLOUDS) >
                                                   kaps_city_cloud_field(0, 0.4, &frame, 18, later, KAPS_CITY_MAX_CLOUDS));
   expect_int("it never writes past the room it is given", (long)kaps_city_cloud_field(0, 1, &frame, 18, field, 4), 4);
-
-  /* The pet. */
-  const kaps_city_weather *dry = kaps_city_weather_of(KAPS_CITY_CLEAR);
-  expect_int("the pet sleeps at night", kaps_city_pet_wants(2 * 60, dry), KAPS_CITY_PET_SLEEP);
-  expect_int("sits up for sunrise", kaps_city_pet_wants(7 * 60, dry), KAPS_CITY_PET_SIT);
-  expect_int("and for sunset", kaps_city_pet_wants(18 * 60 + 30, dry), KAPS_CITY_PET_SIT);
-  expect_int("is in for breakfast", kaps_city_pet_wants(8 * 60 + 30, dry), KAPS_CITY_PET_AWAY);
-  expect_int("naps late in the morning", kaps_city_pet_wants(11 * 60, dry), KAPS_CITY_PET_SLEEP);
-  expect_int("goes in when it rains", kaps_city_pet_wants(11 * 60, kaps_city_weather_of(KAPS_CITY_RAIN)), KAPS_CITY_PET_AWAY);
-  expect_int("and when it snows", kaps_city_pet_wants(2 * 60, kaps_city_weather_of(KAPS_CITY_SNOW)), KAPS_CITY_PET_AWAY);
-  char seen_poses[16];
-  kaps_city_pet pet = watch((kaps_city_pet){KAPS_CITY_PET_SLEEP, 100}, KAPS_CITY_PET_AWAY, 20, seen_poses, sizeof seen_poses);
-  expect_str("a sleeping pet that leaves stretches, then walks off", seen_poses, "0342");
-  expect_int("and is then away", pet.pose, KAPS_CITY_PET_AWAY);
-  watch((kaps_city_pet){KAPS_CITY_PET_AWAY, 100}, KAPS_CITY_PET_SLEEP, 30, seen_poses, sizeof seen_poses);
-  expect_str("a pet that comes back walks in, sits, and only then curls up", seen_poses, "2510");
-  watch((kaps_city_pet){KAPS_CITY_PET_AWAY, 100}, KAPS_CITY_PET_SIT, 30, seen_poses, sizeof seen_poses);
-  expect_str("or stays sitting", seen_poses, "251");
-  watch((kaps_city_pet){KAPS_CITY_PET_SLEEP, 0}, KAPS_CITY_PET_SLEEP, 60, seen_poses, sizeof seen_poses);
-  expect_str("a settled pet stays put", seen_poses, "0");
-  watch((kaps_city_pet){KAPS_CITY_PET_SLEEP, 50}, KAPS_CITY_PET_SIT, 20, seen_poses, sizeof seen_poses);
-  expect_str("a waking pet stretches before it sits", seen_poses, "031");
-  pet = kaps_city_pet_step((kaps_city_pet){KAPS_CITY_PET_SIT, 10}, KAPS_CITY_PET_AWAY, 0.1);
-  expect_int("a sitting pet walks straight off", pet.pose, KAPS_CITY_PET_WALK_OUT);
-  expect_near("a pet coming back starts from the far end", kaps_city_pet_walk_of((kaps_city_pet){KAPS_CITY_PET_WALK_IN, 0}).along, 1, 0);
-  int steps[2] = {0, 0}, forward = 1;
-  double walked = -1;
-  while (pet.pose == KAPS_CITY_PET_WALK_OUT) {
-    kaps_city_pet_walk walk = kaps_city_pet_walk_of(pet);
-    if (walk.along < walked || walk.along > 1) forward = 0;
-    walked = walk.along;
-    steps[walk.step] = 1;
-    pet = kaps_city_pet_step(pet, KAPS_CITY_PET_AWAY, 0.1);
-  }
-  expect_true("a walking pet only goes forward", forward);
-  expect_true("two walking drawings alternate", steps[0] && steps[1]);
-  expect_true("it walks the whole way before it is gone", walked > 0.95);
 
   /* The billboards. */
   double cold[3], hot[3], now[3], was[3];
