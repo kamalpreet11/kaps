@@ -83,12 +83,48 @@ test("the app bundle carries a full-screen wallpaper image", toolchain, () => {
   assert.match(out, /pixelHeight: 480/);
 });
 
+test("the app bundle carries the city wallpaper's layers, and the app links OpenGL ES to draw them", toolchain, () => {
+  build();
+  const city = join(APP, "wallpapers/city/portrait");
+  for (const layer of ["colour.png", "lights.png"]) {
+    assert.ok(existsSync(join(city, layer)), `build/Kaps.app/wallpapers/city/portrait/${layer} is missing`);
+    const out = run("sips", ["-g", "pixelWidth", "-g", "pixelHeight", join(city, layer)]).stdout;
+    assert.match(out, /pixelWidth: 320/, `${layer} is the screen's width`);
+    assert.match(out, /pixelHeight: 480/, `${layer} is the screen's height`);
+  }
+  const scene = JSON.parse(readFileSync(join(city, "scene.json"), "utf8"));
+  assert.deepEqual(scene.size, [320, 480]);
+  assert.deepEqual(Object.keys(scene.times).sort(), ["blue", "day", "golden", "night"]);
+  const wide = JSON.parse(readFileSync(join(APP, "wallpapers/city/landscape/scene.json"), "utf8"));
+  assert.deepEqual(wide.size, [480, 320], "the landscape view is the screen turned");
+  for (const view of [scene, wide]) {
+    assert.ok(view.train && view.cars.length > 0 && view.clouds.length > 0, "a view says where its movers and clouds go");
+    assert.deepEqual(Object.keys(view.pets).sort(), ["beagle", "cat"], "both pets have their poses");
+    assert.equal(view.billboards.length, 2);
+  }
+  for (const sheet of ["movers.png", "clouds.png", "cat.png", "beagle.png", "front.png", "road.png", "strings.png"]) {
+    assert.ok(existsSync(join(city, sheet)), `build/Kaps.app/wallpapers/city/portrait/${sheet} is missing`);
+  }
+  const linked = run("otool", ["-L", EXE]).stdout;
+  assert.match(linked, /OpenGLES/, "the app does not link OpenGL ES");
+  assert.match(linked, /QuartzCore/, "the app does not link QuartzCore");
+});
+
 test("build makes kaps-notify, a signed armv6 tool for posting notifications on the iPod", toolchain, () => {
   build();
   assert.ok(existsSync(NOTIFY), "build/kaps-notify is missing");
   assert.equal(archs(NOTIFY), "armv6");
   assert.match(run("otool", ["-hv", NOTIFY]).stdout, /\bEXECUTE\b/);
   assert.match(loadCommands(NOTIFY), /LC_CODE_SIGNATURE/, "kaps-notify is not signed");
+});
+
+test("make reload swaps the app and reopens it without restarting SpringBoard", () => {
+  const r = make("-n", "reload", "DEV=1");
+  assert.equal(r.status, 0, r.stderr);
+  for (const want of ["/var/kaps/Kaps.app/DevTools", "killall Kaps", "kaps-notify dev.kaps.open"]) {
+    assert.ok(r.stdout.includes(want), `make reload does not mention ${want}`);
+  }
+  assert.ok(!r.stdout.includes("sbreload"), "make reload must not restart SpringBoard");
 });
 
 test("make screenshot checks for a dev build and copies the picture from outside the USB-shared folder", () => {

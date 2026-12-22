@@ -111,6 +111,15 @@ static void on_kaps_opened(CFNotificationCenterRef center, void *observer, CFStr
   exit_to_ios = kaps_exit_to_ios_after(exit_to_ios, KAPS_SIGNAL_KAPS_OPENED);
 }
 
+#ifdef KAPS_DEV
+/* Developer builds: `kaps-notify dev.kaps.open` over SSH brings Kaps to the front,
+ * so a new build can be tried without touching the iPod (make reload). */
+static void on_dev_open(CFNotificationCenterRef center, void *observer, CFStringRef name, const void *object,
+                        CFDictionaryRef info) {
+  open_kaps();
+}
+#endif
+
 static void hook(const char *class_name, SEL selector, IMP replacement, IMP *original) {
   Class cls = objc_getClass(class_name);
   Method method = cls ? class_getInstanceMethod(cls, selector) : NULL;
@@ -134,6 +143,10 @@ __attribute__((constructor)) static void kaps_tweak_init(void) {
   CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL, on_kaps_opened,
                                   CFSTR(KAPS_NOTIFY_KAPS_OPENED), NULL,
                                   CFNotificationSuspensionBehaviorDeliverImmediately);
+#ifdef KAPS_DEV
+  CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL, on_dev_open, CFSTR("dev.kaps.open"), NULL,
+                                  CFNotificationSuspensionBehaviorDeliverImmediately);
+#endif
   NSLog(@"KapsTweak loaded");
   [pool release];
 }
