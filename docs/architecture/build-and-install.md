@@ -31,8 +31,8 @@ flowchart LR
 
 | Piece | Responsibility | Code |
 | --- | --- | --- |
-| Makefile | `doctor`, `sdk`, `toolchain`, `vendor`, `build`, `test`, `install`, `uninstall`, `screenshot` and `clean` | `Makefile` |
-| Products | `Kaps.app` (the app with `Info.plist`, `Wallpaper.png` and `cacert.pem`), `KapsTweak.dylib` and its filter, and the `kaps-notify` and `kaps-fetch` helpers. The app links the whole `lib/kaps/` library and Mbed TLS; the tweak links only `redirect.c`; `kaps-fetch` links the library | `Makefile`, `app/Info.plist` |
+| Makefile | `doctor`, `sdk`, `toolchain`, `vendor`, `build`, `test`, `install`, `reload`, `uninstall`, `screenshot` and `clean` | `Makefile` |
+| Products | `Kaps.app` (the app with `Info.plist`, `Wallpaper.png`, `cacert.pem` and each wallpaper's own pictures, copied from `app/wallpapers/` as they are), `KapsTweak.dylib` and its filter, and the `kaps-notify` and `kaps-fetch` helpers. The app links the whole `lib/kaps/` library, Mbed TLS, and OpenGL ES and QuartzCore for the City wallpaper; the tweak links only `redirect.c`; `kaps-fetch` links the library | `Makefile`, `app/Info.plist` |
 | Version | `VERSION` in the `Makefile` (0.1.0), compiled in as `KAPS_VERSION`. It shows in Settings, in the launch log line `Kaps <version> started`, and in the `User-Agent` header | `lib/kaps/version.c` |
 | Pinned inputs | Mbed TLS 4.1.2 and the Mozilla CA bundle, fetched by `make vendor` and checked against SHA-256 sums in the `Makefile`; cctools-port at a pinned commit | `Makefile` |
 | `kaps-notify` | Posts a Darwin notification on the iPod; `make screenshot` uses it | `tools/kaps-notify/kaps-notify.c` |
@@ -41,7 +41,7 @@ flowchart LR
 
 ### Developer builds
 
-`DEV=1` compiles with `KAPS_DEV`, which turns on the screenshot listener, and builds into `build/dev/` so the two kinds never mix. A `DEV=1` app carries an empty `DevTools` file, and `make screenshot` refuses to run unless the installed app has one. Any program on the iPod can post the notification, which is why everyday builds leave the listener out.
+`DEV=1` compiles with `KAPS_DEV`, which turns on the screenshot listener, and builds into `build/dev/` so the two kinds never mix. A `DEV=1` app carries an empty `DevTools` file, and `make screenshot` and `make reload` refuse to run unless the installed app has one. `make reload` builds, swaps the app on the iPod and asks the `DEV=1` tweak to open it again by posting `dev.kaps.open`, so SpringBoard is not restarted and the iPod stays unlocked. `kaps-notify` takes an optional number as the notification's state, which the City wallpaper's developer overrides read. Any program on the iPod can post the notification, which is why everyday builds leave the listener out.
 
 ### Install
 

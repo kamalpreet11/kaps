@@ -15,6 +15,7 @@ flowchart LR
   K -- "dev.kaps.opened" --> T
   T -- "dev.kaps.show-home" --> K
   N[kaps-notify over SSH] -- "dev.kaps.screenshot, DEV=1 builds only" --> K
+  N -- "dev.kaps.open, DEV=1 builds only" --> T
 ```
 
 ## Pieces
@@ -34,6 +35,8 @@ The tweak links only `redirect.c` from the shared library.
 | A single Home click | `-[SBUIController clickedMenuButton]` | While unlocked: opens Kaps over another app or the iOS home screen, or, with Kaps in front, keeps it open and posts `dev.kaps.show-home`. While locked, SpringBoard handles the click as stock |
 
 The rule returns "nothing" whenever Kaps isn't installed or exit mode is on, and SpringBoard then behaves as stock. If one of the three methods is missing, the tweak leaves it alone. The tweak never reopens Kaps after a crash, so a crash lands on the iOS home screen until the next Home click or unlock.
+
+A `DEV=1` tweak also listens for `dev.kaps.open` and opens Kaps when it arrives. `make reload` posts it after swapping the app, so a developer can try a change without restarting SpringBoard. Everyday builds leave it out.
 
 ## Data
 
