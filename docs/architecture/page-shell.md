@@ -10,7 +10,6 @@ covers:
   - lib/kaps/slots.*
   - lib/kaps/clock.*
   - lib/kaps/wallpapers.*
-  - lib/kaps/forecast_text.*
 ---
 
 # The page shell, Home and wallpapers
@@ -36,7 +35,6 @@ flowchart TB
 | App slots | The app id in each side slot, and the registry of apps | `lib/kaps/slots.c`, `app/KapsAppPages.m` |
 | Placeholders | A title and one line of text, for Input and for slots with no app | `app/KapsPlaceholderView.m` |
 | Wallpapers | The registry, the view class for each id, the saved choice and the System → Wallpapers screen | `lib/kaps/wallpapers.c`, `app/KapsWallpapers.m` |
-| Weather (text) lines | The text the Weather (text) wallpaper shows, worked out from a forecast | `lib/kaps/forecast_text.c` |
 
 | Swipe from Home | Page | Slides in from |
 | --- | --- | --- |
@@ -63,10 +61,9 @@ A wallpaper is a `UIView` that adopts `KapsWallpaperView` and fills the screen b
 
 A wallpaper with settings gets its own page in System → Wallpapers, where it is chosen and each setting is changed. Each choice is saved per wallpaper under `wallpaper.<id>.<key>`, an unknown saved choice falls back to the setting's default, and a change posts `KapsWallpaperSettingsDidChangeNotification` so the running wallpaper can follow it at once.
 
-Three wallpapers ship:
+Two wallpapers ship:
 
 - **Still** (`still`) shows `Wallpaper.png` from the app bundle.
-- **Weather (text)** (`weather-text`) shows the weather service's data as plain lines below the clock, over a darkened Still image: the city and its local time, the current temperature and condition, and a line for today and each following day the forecast holds. It redraws on each service change and each minute. With no city it reads "Set a city in System → Settings → Weather.", with a city but no data yet "Waiting for the first forecast.", and with data over 3 hours old it adds when it was last updated. If the weather service is missing, Still shows instead.
 - **City** (`city`) is a city seen from a balcony, lit for the real time and weather, drawn with OpenGL ES 1.1. It draws its own clock and has two settings: the pet on the balcony and the billboards. [The city wallpaper](city-wallpaper.md) has its design.
 
 ## Data

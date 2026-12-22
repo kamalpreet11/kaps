@@ -3,6 +3,7 @@
 covers:
   - tools/wallpaper/**
   - lib/kaps/city_scene.*
+  - lib/kaps/forecast_text.*
   - app/KapsCityWallpaper.*
   - app/wallpapers/**
   - assets/**
@@ -36,7 +37,7 @@ flowchart LR
 | Mix | The lit picture from layers, using only tinted multiplies, adds and alpha, on layers rounded to 8 bits | `tools/wallpaper/city/mix.py` |
 | Scene rules | What the sun, moon, light, string lights, clouds, train, traffic, weather and billboards do at a moment. The same rules and test cases twice | `tools/wallpaper/city/sim/scene.mjs`, `lib/kaps/city_scene.c` |
 | Mac preview | A page that draws a view from its layers with the scene rules, for any time, weather, pet and view. Its small server answers only this Mac's browser and serves only the preview's page and the built layers | `tools/wallpaper/city/sim/` |
-| The view on the iPod | Loads a view's layers and sprite sheets as textures and draws the frame below with OpenGL ES 1.1, from the weather service's sunrise, sunset, moon, weather code, temperature and forecast. Draws the clock, the billboards' faces and the forecast card with Core Graphics into textures. Turns to the landscape view when the iPod is turned | `app/KapsCityWallpaper.m` |
+| The view on the iPod | Loads a view's layers and sprite sheets as textures and draws the frame below with OpenGL ES 1.1, from the weather service's sunrise, sunset, moon, weather code, temperature and forecast. Draws the clock, the billboards' faces and the forecast card with Core Graphics into textures. Turns to the landscape view when the iPod is turned. Each time City is chosen, its view makes its own OpenGL ES context and loads the pictures into it; when another wallpaper takes its place, the context and the pictures go with the view | `app/KapsCityWallpaper.m` |
 | Block builder | Blender scripts that build one city block and render it as light layers; the first approach, kept as the proof of the mix | `tools/wallpaper/city/build_look.py`, `scene.py` |
 
 ## Data
@@ -68,7 +69,7 @@ A tap on a day of the open card shows that day's weather in the scene, with a br
 
 In the landscape view the card stands to the right of the pet's cushion. In the upright view there is no room beside the cushion, so the card runs the screen's width and covers the pet while it is open.
 
-Where the card, its tab and its rows sit at any openness, how the slide eases, when it shuts by itself and what a touch picks are scene rules, shared with the preview. What a day says ("Tue", "12°", "4°") comes from `lib/kaps/forecast_text.c`.
+Where the card, its tab and its rows sit at any openness, how the slide eases, when it shuts by itself and what a touch picks are scene rules, shared with the preview. The words of the conditions line and what a day says ("Tue", "12°", "4°") come from `lib/kaps/forecast_text.c`.
 
 The iPod draws the card's picture, tab and week and all, only when what it says changes. Sliding moves that one picture, and the part under the screen's bottom edge is not seen. The conditions line is its own picture, drawn over the card each frame.
 

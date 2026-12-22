@@ -19,7 +19,7 @@ node --test "tools/**/*.test.mjs" && node tools/privacy-scan/scan.mjs && make -s
 
 | Tests | Where | What they cover |
 | --- | --- | --- |
-| C library | `lib/kaps/tests/` | All the logic shared with the iPod, one test program per module: version, redirect rule, navigation, slots, clock, power, brightness, buffers, URLs, HTTP, network errors, JSON, TLS rules, HTTPS, config, services, Open-Meteo replies, weather rules, weather codes, the Weather (text) lines and wallpapers |
+| C library | `lib/kaps/tests/` | All the logic shared with the iPod, one test program per module: version, redirect rule, navigation, slots, clock, power, brightness, buffers, URLs, HTTP, network errors, JSON, TLS rules, HTTPS, config, services, Open-Meteo replies, weather rules, weather codes, the City wallpaper's words and wallpapers |
 | TLS | `tools/net/tls.test.mjs` | The real TLS stack, through the Mac's `kaps-fetch`, against local test servers |
 | Build | `tools/toolchain/build.test.mjs` | The armv6 build, the `Makefile` and what git ignores |
 | Privacy | `tools/privacy-scan/` | That nothing personal would be committed |
