@@ -271,8 +271,10 @@ function glass(ctx, box, shape, strength = 1) {
 
 const pill = (ctx, x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); };
 // In landscape the strip is slimmer and lower, so it stays clear of the cat's cushion.
-const STRIP = W > H ? { x: 12, y: H - 40, w: W - 24, h: 32 } : { x: 12, y: H - 60, w: W - 24, h: 40 };
-const slot = (i) => STRIP.x + 22 + (i * (STRIP.w - 44)) / 6;
+// The forecast card: under the pet, or beside its cushion where there is no room under it.
+const petEnds = Object.values(pets).reduce((ends, pet) => (pet.sleep ? { right: Math.max(ends.right, pet.sleep.box[2] * toScreen), bottom: Math.max(ends.bottom, pet.sleep.box[3] * toScreen) } : ends), { right: 0, bottom: 0 });
+const CARD = scene.card(W, H, petEnds);
+const slot = (i) => scene.cardSlot(CARD, i);
 
 function icon(ctx, kind, x, y) {
   ctx.save();
@@ -350,63 +352,60 @@ function drawClock(ctx, minutes) {
 }
 
 function drawPanel(ctx, minutes, kinds, shown) {
-  // The city's name sits on top of the strip, to the right of the cushion so it never covers the pet.
-  const cushion = Math.max(0, ...Object.values(pets).map((pet) => (pet.sleep ? pet.sleep.box[2] * toScreen : 0)));
-  const headX = Math.max(STRIP.x + 10, cushion + 10);
-  ctx.font = 'bold 17px "Helvetica Neue", sans-serif';
+  // One card of smoked glass, dark enough that white icons read over a sunlit street, with a gloss
+  // across its upper part and a bright rim.
+  const box = { x: CARD.x, y: CARD.y, w: CARD.w, h: CARD.h };
+  const outline = (g, inset = 0) => pill(g, box.x + inset, box.y + inset, box.w - inset * 2, box.h - inset * 2, 18 - inset);
+  glass(ctx, box, (g) => { outline(g); g.fillStyle = "#fff"; g.fill(); });
+  outline(ctx);
+  ctx.fillStyle = "rgba(13,18,36,0.62)";
+  ctx.fill();
+  const gloss = ctx.createLinearGradient(0, box.y, 0, box.y + box.h);
+  gloss.addColorStop(0, "rgba(255,255,255,0.18)");
+  gloss.addColorStop(0.4, "rgba(255,255,255,0.04)");
+  gloss.addColorStop(0.44, "rgba(255,255,255,0)");
+  ctx.fillStyle = gloss;
+  ctx.fill();
+  outline(ctx, 0.5);
+  ctx.strokeStyle = "rgba(255,255,255,0.6)";
+  ctx.lineWidth = 0.8;
+  ctx.stroke();
+
+  // The city's name and, beside it on the same line, what it is like out now: a line that scrolls when it is longer than its box.
+  const left = CARD.x + CARD.pad, right = CARD.x + CARD.w - CARD.pad;
+  const base = CARD.headY + CARD.headH - 4;
   ctx.textAlign = "left";
   ctx.shadowColor = "rgba(0,0,0,0.6)";
-  ctx.shadowBlur = 3;
-  ctx.fillStyle = "rgba(255,255,255,0.96)";
-  ctx.fillText(city, headX, STRIP.y - 23);
-  // Under it, what it is like out now: a line that scrolls when it is longer than its box.
+  ctx.shadowBlur = 2;
+  ctx.fillStyle = "rgba(255,255,255,0.98)";
+  ctx.font = 'bold 15px "Helvetica Neue", sans-serif';
+  ctx.fillText(city, left, base, (right - left) * 0.5);
+  const nameWide = Math.min(ctx.measureText(city).width, (right - left) * 0.5);
   const names = { clear: "Clear", partly: "Partly cloudy", cloudy: "Overcast", fog: "Fog", rain: "Rain", storm: "Thunderstorm", snow: "Snow" };
   const warmth = Number(document.getElementById("temp").value);
   const line = `${names[kinds[0]]} \u00b7 ${warmth}\u00b0C \u00b7 Feels ${warmth - 3}\u00b0 \u00b7 Wind 12 km/h \u00b7 Humidity 64% \u00b7 High ${warmth + 4}\u00b0 \u00b7 Low ${warmth - 5}\u00b0`;
   ctx.font = '12px "Helvetica Neue", sans-serif';
   const wide = ctx.measureText(line).width;
-  const from = headX, to = STRIP.x + STRIP.w - 8, gap = 36;
-  const moved = scene.marquee(wallNow(), wide, to - from, gap, 22);
+  const from = left + nameWide + 10, gap = 36;
+  const moved = scene.marquee(wallNow(), wide, right - from, gap, 22);
   ctx.save();
   ctx.beginPath();
-  ctx.rect(from, STRIP.y - 20, to - from, 18);
+  ctx.rect(from, CARD.headY - 2, right - from, CARD.headH + 4);
   ctx.clip();
-  ctx.fillText(line, from - moved, STRIP.y - 6);
-  if (wide > to - from) ctx.fillText(line, from - moved + wide + gap, STRIP.y - 6);
+  ctx.fillText(line, from - moved, base);
+  if (wide > right - from) ctx.fillText(line, from - moved + wide + gap, base);
   ctx.restore();
   ctx.shadowBlur = 0;
 
-  // The forecast strip: a bar of smoked glass, dark enough that white icons read over a sunlit street,
-  // with a gloss across its upper half and a brighter pill on the day being shown.
-  glass(ctx, STRIP, (g) => { pill(g, STRIP.x, STRIP.y, STRIP.w, STRIP.h, STRIP.h / 2); g.fillStyle = "#fff"; g.fill(); });
-  pill(ctx, STRIP.x, STRIP.y, STRIP.w, STRIP.h, STRIP.h / 2);
-  ctx.fillStyle = "rgba(13,18,36,0.62)";
-  ctx.fill();
-  const gloss = ctx.createLinearGradient(0, STRIP.y, 0, STRIP.y + STRIP.h);
-  gloss.addColorStop(0, "rgba(255,255,255,0.18)");
-  gloss.addColorStop(0.48, "rgba(255,255,255,0.04)");
-  gloss.addColorStop(0.52, "rgba(255,255,255,0)");
-  ctx.fillStyle = gloss;
-  ctx.fill();
-  const rim = ctx.createLinearGradient(0, STRIP.y, 0, STRIP.y + STRIP.h);
-  rim.addColorStop(0, "rgba(255,255,255,0.65)");
-  rim.addColorStop(0.5, "rgba(255,255,255,0.12)");
-  rim.addColorStop(1, "rgba(255,255,255,0.35)");
-  pill(ctx, STRIP.x + 0.5, STRIP.y + 0.5, STRIP.w - 1, STRIP.h - 1, STRIP.h / 2 - 0.5);
-  ctx.strokeStyle = rim;
-  ctx.lineWidth = 0.8;
-  ctx.stroke();
-  const chosen = { x: slot(shown) - 19, y: STRIP.y + 4, w: 38, h: STRIP.h - 8 };
+  // The hairline between the rows, then the week: a brighter pill on the day being shown, and the icons.
+  ctx.fillStyle = "rgba(255,255,255,0.18)";
+  ctx.fillRect(left, Math.floor(CARD.ruleY), right - left, 1);
+  const chosen = { x: slot(shown) - 19, y: CARD.iconsY, w: 38, h: CARD.iconsH };
   glass(ctx, chosen, (g) => { pill(g, chosen.x, chosen.y, chosen.w, chosen.h, chosen.h / 2); g.fillStyle = "#fff"; g.fill(); }, 2.4);
   pill(ctx, chosen.x + 0.5, chosen.y + 0.5, chosen.w - 1, chosen.h - 1, chosen.h / 2 - 0.5);
-  ctx.strokeStyle = "rgba(255,255,255,0.7)";
+  ctx.strokeStyle = "rgba(255,255,255,0.75)";
   ctx.stroke();
-  ctx.beginPath();
-  for (let x = STRIP.x + 16; x <= STRIP.x + STRIP.w - 16; x += 4) ctx.lineTo(x, STRIP.y + STRIP.h / 2 + Math.sin(x * 0.045) * 5);
-  ctx.strokeStyle = "rgba(255,255,255,0.22)";
-  ctx.lineWidth = 0.7;
-  ctx.stroke();
-  kinds.forEach((kind, i) => icon(ctx, kind, slot(i), STRIP.y + STRIP.h / 2));
+  kinds.forEach((kind, i) => icon(ctx, kind, slot(i), CARD.iconsY + CARD.iconsH / 2));
 }
 
 // Fog as a gradient down the screen, thickest toward the skyline.
@@ -737,8 +736,9 @@ time.oninput = () => { minutes = Number(time.value); };
 screen.onclick = (event) => {
   const x = (event.offsetX / screen.clientWidth) * W;
   const y = (event.offsetY / screen.clientHeight) * H;
-  if (y < STRIP.y || y > STRIP.y + STRIP.h) return;
-  tapped = Math.max(0, Math.min(6, Math.round(((x - STRIP.x - 22) / (STRIP.w - 44)) * 6)));
+  const day = scene.cardDayAt(CARD, x, y, 7);
+  if (day < 0) return;
+  tapped = day;
   tappedAt = wallNow();
 };
 if (params.has("day")) { tapped = Number(params.get("day")); tappedAt = wallNow(); }

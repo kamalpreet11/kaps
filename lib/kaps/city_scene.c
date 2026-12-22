@@ -187,6 +187,38 @@ size_t kaps_city_cloud_field(double seconds, double cover, const kaps_city_frame
   return written;
 }
 
+/* --- the forecast card --- */
+
+#define CARD_PILL 38.0
+
+kaps_city_card kaps_city_card_of(double width, double height, double pet_right, double pet_bottom) {
+  const double margin = 10, room = 8, head = 18, between = 6, icons = 26;
+  kaps_city_card card;
+  card.pad = 14;
+  card.h = room + head + between + icons + room;
+  card.y = height - 8 - card.h;
+  card.x = margin;
+  if (pet_right > 0 && card.y < pet_bottom - 3 && pet_right + 8 > margin) card.x = pet_right + 8;
+  card.w = width - margin - card.x;
+  card.head_y = card.y + room;
+  card.head_h = head;
+  card.rule_y = card.head_y + head + between / 2;
+  card.icons_y = card.head_y + head + between;
+  card.icons_h = icons;
+  return card;
+}
+
+static double card_step(const kaps_city_card *card) { return (card->w - 2 * card->pad - CARD_PILL) / 6; }
+
+double kaps_city_card_slot(const kaps_city_card *card, int day) { return card->x + card->pad + CARD_PILL / 2 + day * card_step(card); }
+
+int kaps_city_card_day_at(const kaps_city_card *card, double x, double y, int days) {
+  if (!(x >= card->x && x <= card->x + card->w) || !(y >= card->icons_y - 3 && y <= card->y + card->h + 8)) return -1;
+  double nearest = floor((x - kaps_city_card_slot(card, 0)) / card_step(card) + 0.5);
+  int day = nearest < 0 ? 0 : (nearest > 6 ? 6 : (int)nearest);
+  return day < days ? day : -1;
+}
+
 /* --- the ticker --- */
 
 double kaps_city_marquee(double seconds, double text_width, double box_width, double gap, double speed) {
