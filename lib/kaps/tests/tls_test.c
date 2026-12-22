@@ -2,9 +2,11 @@
 #include <mbedtls/x509.h>
 
 #include <netdb.h>
+#include <pthread.h>
 #include <sys/socket.h>
 
 #include "check.h"
+#include "https.h"
 #include "tls.h"
 
 /* Address order: IPv4 first, because an iPod on Wi-Fi without IPv6 waits out the
@@ -33,8 +35,31 @@ static void address_order(void) {
   expect_int("a short timeout is never stretched", kaps_tls_attempt_timeout(2000, 1), 2000);
 }
 
+/* The chat's request runs beside the others, so two may load the CA bundle at
+ * once. Nothing listens on port 1: getting as far as "connect" means it loaded. */
+static void *fetch(void *error) {
+  kaps_https_request request = {0};
+  kaps_https_result result;
+  request.url = "https://127.0.0.1:1/";
+  request.tls.ca_file = KAPS_TEST_CA;
+  request.tls.timeout_ms = 5000;
+  kaps_https_fetch(&request, &result);
+  *(kaps_net_error *)error = result.error;
+  kaps_https_result_free(&result);
+  return NULL;
+}
+
+static void at_once(void) {
+  pthread_t threads[8];
+  kaps_net_error errors[8];
+  for (int i = 0; i < 8; i++) pthread_create(&threads[i], NULL, fetch, &errors[i]);
+  for (int i = 0; i < 8; i++) pthread_join(threads[i], NULL);
+  for (int i = 0; i < 8; i++) expect_int("requests at once share the CA bundle", errors[i], KAPS_NET_CONNECT);
+}
+
 int main(void) {
   address_order();
+  at_once();
   time_t now = KAPS_TLS_EARLIEST_SANE_TIME + 86400;
   time_t past = (time_t)1262304000; /* 2010-01-01: an iPod whose clock reset */
 

@@ -9,7 +9,7 @@ covers:
 
 # Connecting Kaps to the platform
 
-How to give the iPod what it needs to reach the platform's servers: its config file and its MQTT client certificate. Both live only on the iPod, never in this repository.
+How to give the iPod what it needs to reach the platform's servers: its config file, its client certificate and its secret for the agent. Both live only on the iPod, never in this repository.
 
 ## What goes on the iPod
 
@@ -17,7 +17,7 @@ Everything sits in `/var/mobile/Library/Kaps/`, owned by `mobile` and readable o
 
 | File | What it is |
 | --- | --- |
-| `kaps.conf` | The servers Settings → Network checks, and the paths to the client certificate. Start from `config/kaps.conf.example` in this repository |
+| `kaps.conf` | The servers Settings → Network checks, how to reach the agent, and the paths to the client certificate. Start from `config/kaps.conf.example` in this repository |
 | `mqtt/kaps-ipod.pem` | The iPod's client certificate, from the platform's MQTT CA |
 | `mqtt/kaps-ipod.key` | Its private key |
 | `services/<id>/` | Each core service's saved state. Kaps creates these itself |
@@ -51,6 +51,25 @@ ssh kaps-ipod 'cd /var/mobile/Library/Kaps && chown -R mobile:mobile . && chmod 
 ```
 
 The certificate lasts three years. `bin/mqtt-ca list` in the platform repository shows when it expires.
+
+## Let the iPod talk to the agent
+
+The [chat](chatting-with-the-agent.md) uses the same certificate, plus a secret that belongs to this iPod alone. On the VPS, in the platform repository:
+
+```bash
+n8n/kaps/device.sh add kaps-ipod Europe/Paris
+```
+
+Use your own time zone; the agent goes by it for "today" and "tomorrow". The command prints the secret once. Put it in `kaps.conf` with the agent's address:
+
+```
+agent.url = https://agent.<domain>/webhook/kaps
+agent.secret = <secret>
+agent.cert = mqtt/kaps-ipod.pem
+agent.key = mqtt/kaps-ipod.key
+```
+
+Running `add` again makes a new secret and the old one stops working. `n8n/kaps/device.sh remove kaps-ipod` shuts the iPod out at once.
 
 ## Check it
 

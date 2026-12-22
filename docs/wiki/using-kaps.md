@@ -25,7 +25,7 @@ From Home, swipe to open a page, and swipe the opposite way or press Home to com
 | Swipe | Page |
 | --- | --- |
 | Down | System |
-| Up | Input, reserved for text and voice |
+| Up | The chat with your agent ([Chatting with the agent](chatting-with-the-agent.md)). Swipe down on its title bar to close it |
 | Left or right | App slots. Each says "No app assigned" until there are apps |
 
 ## The System page

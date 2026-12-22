@@ -7,14 +7,15 @@ flowchart TB
   subgraph iPod
     SB[SpringBoard + KapsTweak] -- opens, Home button --> APP[Kaps app]
     APP --> HOME[Home: clock over a wallpaper]
-    APP --> PAGES[System, Input, app slots]
-    APP --> SVC[Core services: network, weather]
+    APP --> PAGES[System, chat, app slots]
+    APP --> SVC[Core services: network, weather, chat]
+    PAGES -- reads --> SVC
     HOME -- reads --> SVC
     SVC --> TLS["Kaps's own TLS 1.2 and 1.3"]
     SVC --> DATA["/var/mobile/Library/Kaps/"]
   end
   TLS -- HTTPS --> OM[Open-Meteo]
-  TLS -- "HTTPS, client certificate" --> PLAT["Your platform: MQTT broker, n8n"]
+  TLS -- "HTTPS, client certificate" --> PLAT["Your platform: MQTT broker, agent in n8n"]
 ```
 
 ## Two programs on the iPod
@@ -25,16 +26,17 @@ flowchart TB
 
 ## Pages
 
-Home is the middle. Swipe down for System, up for Input, and left or right for the two app slots. Input and the slots are placeholders for now. System holds Wallpapers, Settings and Power, with Apps and Gallery listed as coming later. The design is in [The page shell, Home and wallpapers](../architecture/page-shell.md).
+Home is the middle. Swipe down for System, up for the chat with your agent, and left or right for the two app slots. The slots are placeholders for now. System holds Wallpapers, Settings and Power, with Apps and Gallery listed as coming later. The design is in [The page shell, Home and wallpapers](../architecture/page-shell.md).
 
 ## Core services
 
 A core service is a part of Kaps that gets or keeps information for everything else, the way an operating system service would. Wallpapers and apps don't go to the network themselves; they read a service and get told when its data changes. Each service has its own folder for saved data, and all of them start when Kaps comes to the front unlocked and stop when it locks.
 
-There are two:
+There are three:
 
 - **network** checks that Kaps can reach each server it uses over a secure connection. It's what Settings → Network shows.
 - **weather** keeps one city's weather from Open-Meteo: current conditions, the next 48 hours and 7 days, in that city's own time zone. It refreshes every 30 minutes while Kaps is open and keeps the last forecast for when there's no Wi-Fi. Settings → Weather chooses the city and the units.
+- **chat** holds the conversation with your agent and sends your messages to it, one turn at a time. The agent itself, and everything it remembers, is in n8n on your platform. The design is in [The chat with the agent](../architecture/agent-chat.md).
 
 More services will join them the same way, such as one for MQTT. The design is in [Core services and the iPod's config](../architecture/core-services.md).
 
@@ -44,17 +46,17 @@ A wallpaper is a small app that fills Home behind the clock. It can read any cor
 
 ## Talking to the internet
 
-iOS 4.2.1 only speaks TLS 1.0, which today's servers refuse. So Kaps carries its own TLS, Mbed TLS, with an up-to-date list of trusted certificate authorities inside the app. It allows only TLS 1.2 and 1.3 and always checks the server's certificate. When a server wants proof of who the iPod is, as your MQTT broker does, it shows the iPod's own client certificate.
+iOS 4.2.1 only speaks TLS 1.0, which today's servers refuse. So Kaps carries its own TLS, Mbed TLS, with an up-to-date list of trusted certificate authorities inside the app. It allows only TLS 1.2 and 1.3 and always checks the server's certificate. When a server wants proof of who the iPod is, as your MQTT broker and your agent do, it shows the iPod's own client certificate.
 
-Network requests run one at a time in the background, so swipes and the clock never wait on them. A connection takes about 1 to 2 seconds on the iPod. The design is in [Network and TLS](../architecture/network-and-tls.md).
+Network requests run one at a time in the background, so swipes and the clock never wait on them. The chat has its own line, so a slow answer doesn't hold up the weather. A connection takes about 1 to 2 seconds on the iPod. The design is in [Network and TLS](../architecture/network-and-tls.md).
 
 ## What's kept on the iPod
 
 | Folder | What it holds | Who writes it |
 | --- | --- | --- |
 | `/var/kaps/` | The app, the tweak and two command-line helpers, `kaps-fetch` and `kaps-notify` | `make install` from the Mac |
-| `/var/mobile/Library/Kaps/` | `kaps.conf` (servers to check) and `mqtt/` (the iPod's client certificate and key) | You, over SSH. Never in the repository |
-| `/var/mobile/Library/Kaps/services/<id>/` | Each service's saved data: the weather city, units and last forecast, the last network check | Kaps |
+| `/var/mobile/Library/Kaps/` | `kaps.conf` (servers to check, the agent's address and secret) and `mqtt/` (the iPod's client certificate and key) | You, over SSH. Never in the repository |
+| `/var/mobile/Library/Kaps/services/<id>/` | Each service's saved data: the weather city, units and last forecast, the last network check, the chat | Kaps |
 
 Installing a new build replaces `/var/kaps/` and leaves `/var/mobile/Library/Kaps/` alone, so settings and certificates survive.
 
