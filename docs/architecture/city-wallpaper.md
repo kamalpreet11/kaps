@@ -5,6 +5,7 @@ covers:
   - lib/kaps/city_scene.*
   - app/KapsCityWallpaper.*
   - app/wallpapers/**
+  - assets/**
 ---
 
 # The city wallpaper
