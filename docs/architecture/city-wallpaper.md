@@ -50,7 +50,7 @@ flowchart LR
 
 ## How a frame is mixed
 
-1. The sky: a gradient between the hour's two sky colours, then stars, the sun or moon, and clouds at three depths.
+1. The sky: a gradient between the hour's two sky colours, then stars, the sun or moon, clouds at three depths, and the moon again, faintly, where the sky is cloudy.
 2. The clock, in the sky, so the skyline crosses it.
 3. The city: the emptied day picture multiplied by the hour's tint. In rain or snow the wet or white version comes in over it first.
 4. The night picture and the string lights, added by how far on they are.
@@ -84,6 +84,8 @@ The picture is flat art. It looks straight down the avenue, so everything that t
 - **Cars keep their shape and their speed.** A car is one drawing made bigger or smaller by its distance, never bent. It stays on the line from where it was drawn to the vanishing point and covers the same distance along the road every second, so it crawls up the screen far away and sweeps past close by.
 - **The sun and moon follow half an oval.** They come straight up from behind the skyline on one side, arc over the top of the screen at the middle of their time up, and go down on the other side. The sun is a small painted disc from the `sky` sheet, amber with a glow around it when it is low. The moon is the owner's photograph of the phase nearest tonight's, with its dark part left see-through.
 - **Clouds** are separate painted shapes at three depths. The sheet is painted by the image model in the hand of the owner's own skies: low, wide, flat-bottomed clouds with soft edges and no ink outline.
+- **Clouds at night are lit by the city.** They catch its lights from below, on top of their own dark blue, so they stand out from the sky. Far clouds, low over the skyline, get the most light and the warmest; near ones, high up, get less and stay cooler. Rain and storm clouds are darker. By day the city adds nothing.
+- **The moon behind clouds.** The thicker the cloud, the fainter the moon: under an overcast sky it is drawn at 45% of its strength. It is then drawn again, more faintly, over the clouds, so it still shows when one crosses it. Less of it comes through rain cloud.
 
 ## Speed
 

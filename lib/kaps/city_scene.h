@@ -156,6 +156,20 @@ typedef struct {
 /* Every cloud in the sky, far ones first. Returns how many were written (at most `max`). */
 size_t kaps_city_cloud_field(double seconds, double cover, const kaps_city_frame *frame, int shapes, kaps_city_cloud *out, size_t max);
 
+/* A cloud's colour at one of the three depths. `ambient` is the light on the city, already dimmed
+ * by the weather. At night the clouds catch the city's `lights` (0 to 1) from below: far ones, low
+ * over the skyline, the most and the warmest. Rain cloud is heavier and darker. */
+void kaps_city_cloud_tint(const double ambient[3], double lights, const kaps_city_weather *weather, int depth, double out[3]);
+/* How heavy the weather's clouds are, 0 to 1: how far they darken themselves and the sky behind them. */
+double kaps_city_gloom(const kaps_city_weather *weather);
+
+typedef struct {
+  double behind;  /* the moon as drawn in the sky, before the clouds */
+  double through; /* drawn again over the clouds: what shines through one that crosses it */
+} kaps_city_moon_light;
+/* How strongly the moon shows, 0 to 1, for the sun's height and the weather. */
+kaps_city_moon_light kaps_city_moon_light_of(double sun, const kaps_city_weather *weather);
+
 /* --- the forecast card --- */
 
 /* Shut, the card is out of sight below the screen and only its handle shows: a

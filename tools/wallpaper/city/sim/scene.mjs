@@ -212,6 +212,35 @@ export function cloudField(seconds, cover, frame, shapes) {
   return field.sort((a, b) => a.depth - b.depth);
 }
 
+// How heavy the weather's clouds are, 0 to 1: how far they darken themselves and the sky behind them.
+export const gloom = (weather) => clamp(weather.wet) * 0.42 + (weather.flash ? 0.14 : 0);
+
+// The city's light on the clouds at night, from below: warm and strong on the far ones, low over
+// the skyline, cooler and weaker on the near ones high up.
+const CITY_GLOW = [[0.34, 0.25, 0.17], [0.25, 0.2, 0.17], [0.18, 0.16, 0.17]];
+
+// A cloud's colour at one of the three depths. `ambient` is the light on the city, already dimmed
+// by the weather, and `lights` how far the city's lights are on.
+export function cloudTint(ambient, lights, weather, depth) {
+  const dusk = [0.17, 0.19, 0.3];
+  const base = Math.max(...ambient, 0.001);
+  const dull = weather.cloud * weather.cloud;
+  const heavy = gloom(weather);
+  const lit = lights * lights * (1 - 0.35 * heavy);
+  return ambient.map((v, i) => {
+    const own = (dusk[i] + (v / base - dusk[i]) * Math.min(1, base * 1.1)) * (1 - 0.45 * dull * (0.4 + weather.dim * 2)) * (1 - heavy);
+    return clamp(own + CITY_GLOW[depth][i] * lit);
+  });
+}
+
+// How strongly the moon shows: `behind` is the moon in the sky, before the clouds are drawn;
+// `through` is drawn again over them, for what shines through a cloud that crosses it.
+export function moonLight(sun, weather) {
+  const dull = weather.cloud * weather.cloud;
+  const up = clamp((6 - sun) / 8);
+  return { behind: up * (1 - 0.55 * dull), through: up * 0.3 * dull * (1 - gloom(weather)) };
+}
+
 // --- the forecast card ---------------------------------------------------------
 
 // Shut, the card is out of sight below the screen and only its handle shows: a
