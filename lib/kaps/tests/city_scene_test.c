@@ -244,6 +244,45 @@ int main(void) {
                                                   kaps_city_cloud_field(0, 0.4, &frame, 18, later, KAPS_CITY_MAX_CLOUDS));
   expect_int("it never writes past the room it is given", (long)kaps_city_cloud_field(0, 1, &frame, 18, field, 4), 4);
 
+  /* Clouds at night catch the city's light. */
+  static const double dark[3] = {0, 0, 0}, full[3] = {1, 1, 1};
+  static const double night_sky[3] = {0.15, 0.18, 0.23}; /* the overcast night sky behind them */
+  int clouds_show = 1, colours_fit = 1;
+  for (int k = 0; k < KAPS_CITY_WEATHER_KINDS; k++) {
+    for (int depth = 0; depth < 3; depth++) {
+      double at_night[3], by_day[3];
+      kaps_city_cloud_tint(dark, 1, kaps_city_weather_of(k), depth, at_night);
+      kaps_city_cloud_tint(full, 1, kaps_city_weather_of(k), depth, by_day);
+      const double sky_there = (night_sky[0] + night_sky[1] + night_sky[2]) * (1 - 0.35 * kaps_city_gloom(kaps_city_weather_of(k)));
+      if (at_night[0] + at_night[1] + at_night[2] < sky_there * 1.3) clouds_show = 0;
+      for (int c = 0; c < 3; c++) {
+        if (at_night[c] < 0 || at_night[c] > 1 || by_day[c] < 0 || by_day[c] > 1) colours_fit = 0;
+      }
+    }
+  }
+  expect_true("night clouds stand out from the sky in all weather, at every depth", clouds_show);
+  expect_true("a cloud's colour stays between 0 and 1", colours_fit);
+  double low[3], high[3], rainy[3], noon_cloud[3];
+  kaps_city_cloud_tint(dark, 1, kaps_city_weather_of(KAPS_CITY_CLOUDY), 0, low);
+  kaps_city_cloud_tint(dark, 1, kaps_city_weather_of(KAPS_CITY_CLOUDY), 2, high);
+  kaps_city_cloud_tint(dark, 1, kaps_city_weather_of(KAPS_CITY_RAIN), 2, rainy);
+  kaps_city_cloud_tint(full, 0, kaps_city_weather_of(KAPS_CITY_PARTLY), 0, noon_cloud);
+  expect_true("clouds low over the skyline are the brightest", low[0] + low[1] + low[2] > high[0] + high[1] + high[2]);
+  expect_true("and the warmest", low[0] - low[2] > high[0] - high[2] + 0.05);
+  expect_true("rain cloud is darker than dry cloud", rainy[0] + rainy[1] + rainy[2] < high[0] + high[1] + high[2]);
+  expect_near("by day the city adds nothing", noon_cloud[0], 1 - 0.45 * 0.16 * 0.4, 0.001);
+
+  /* The moon behind clouds. */
+  kaps_city_moon_light moon = kaps_city_moon_light_of(-20, kaps_city_weather_of(KAPS_CITY_CLEAR));
+  expect_near("on a clear night the moon is at full strength", moon.behind, 1, 0.001);
+  expect_near("with no cloud to shine through", moon.through, 0, 0.001);
+  moon = kaps_city_moon_light_of(-20, kaps_city_weather_of(KAPS_CITY_CLOUDY));
+  expect_near("an overcast sky leaves it 45%", moon.behind, 0.45, 0.001);
+  expect_true("and it shines faintly through a cloud", moon.through > 0.15 && moon.through < moon.behind);
+  expect_true("less through rain cloud", kaps_city_moon_light_of(-20, kaps_city_weather_of(KAPS_CITY_RAIN)).through < moon.through);
+  moon = kaps_city_moon_light_of(10, kaps_city_weather_of(KAPS_CITY_CLOUDY));
+  expect_true("by day it does not show", moon.behind == 0 && moon.through == 0);
+
   /* The billboards. */
   double cold[3], hot[3], now[3], was[3];
   kaps_city_temperature_colour(-8, cold);

@@ -1175,7 +1175,7 @@ static void draw_ticker_at(GLfloat x, GLfloat y, GLfloat from, GLfloat to) {
   const double cover = sky_now->cloud, dull = cover * cover;
   const double bright = fmax(fmax(fmax(light.ambient[0], light.ambient[1]), light.ambient[2]), fmax(light.lights * 0.3, 0.12)) * (1 - sky_now->dim);
   /* Rain cloud is heavy: it darkens the cloud shapes and the sky behind them. */
-  const double gloom = fmin(1, sky_now->wet) * 0.42 + (sky_now->flash ? 0.14 : 0);
+  const double gloom = kaps_city_gloom(sky_now);
   const double slate[3] = {0.44 * bright * (1 - 0.4 * gloom), 0.52 * bright * (1 - 0.4 * gloom), 0.68 * bright * (1 - 0.3 * gloom)};
   double top[3], horizon[3], ambient[3], tint[3];
   for (int i = 0; i < 3; i++) {
@@ -1222,9 +1222,9 @@ static void draw_ticker_at(GLfloat x, GLfloat y, GLfloat from, GLfloat to) {
   kaps_city_place moon_at = kaps_city_moon_place(minutes, rises[2], rises[3], &frame);
   end_shapes();
   if (sun_at.height > -4) draw_sun(sun_at, 1 - 0.85 * dull);
-  if (moon_at.height > 0 && sun < 6) {
-    draw_moon(moon_at, today != NULL && kaps_om_has(today->moon_phase) ? today->moon_phase : 0.62, fmin(1, (6 - sun) / 8) * (1 - 0.85 * dull));
-  }
+  const double phase = today != NULL && kaps_om_has(today->moon_phase) ? today->moon_phase : 0.62;
+  const kaps_city_moon_light moon = kaps_city_moon_light_of(sun, sky_now);
+  if (moon_at.height > 0 && moon.behind > 0) draw_moon(moon_at, phase, moon.behind);
   begin_shapes();
   if (sky_now->fog > 0) { /* the sky's own haze: behind the clouds and the clock */
     GLfloat points[16], within[16];
@@ -1242,12 +1242,8 @@ static void draw_ticker_at(GLfloat x, GLfloat y, GLfloat from, GLfloat to) {
 
   /* 2. Clouds drift behind the buildings: separate shapes at three depths, the near ones faster. */
   if (cover > 0.02 && scene->cloud_shape_count > 0) {
-    const double base = fmax(fmax(fmax(ambient[0], ambient[1]), ambient[2]), 0.001);
-    static const double dusk[3] = {0.17, 0.19, 0.30};
-    double cloud_tint[3];
-    for (int i = 0; i < 3; i++) {
-      cloud_tint[i] = (dusk[i] + (ambient[i] / base - dusk[i]) * fmin(1, base * 1.1)) * (1 - 0.45 * dull * (0.4 + sky_now->dim * 2)) * (1 - gloom);
-    }
+    double cloud_tint[3][3]; /* one colour for each depth */
+    for (int depth = 0; depth < 3; depth++) kaps_city_cloud_tint(ambient, light.lights, sky_now, depth, cloud_tint[depth]);
     kaps_city_cloud field[KAPS_CITY_MAX_CLOUDS];
     size_t count = kaps_city_cloud_field(wall, cover, &frame, scene->cloud_shape_count, field, KAPS_CITY_MAX_CLOUDS);
     static const double strength[3] = {0.8, 0.92, 1};
@@ -1255,9 +1251,11 @@ static void draw_ticker_at(GLfloat x, GLfloat y, GLfloat from, GLfloat to) {
       const city_rect shape = scene->cloud_shapes[field[i].shape];
       /* The sheet is half the size the rules measure clouds in. */
       const city_rect at = {(GLfloat)field[i].x, (GLfloat)field[i].y, (GLfloat)(shape.w * 2 * field[i].scale * 0.55), (GLfloat)(shape.h * 2 * field[i].scale * 0.55)};
-      set_colour(cloud_tint, strength[field[i].depth], strength[field[i].depth]);
+      set_colour(cloud_tint[field[i].depth], strength[field[i].depth], strength[field[i].depth]);
       draw_sprite(&scene->clouds, shape, at);
     }
+    /* What shines through a cloud that crosses the moon. */
+    if (moon_at.height > 0 && moon.through > 0) draw_moon(moon_at, phase, moon.through);
   }
 
   /* 3. The clock stands in the sky, so the city is drawn over it. It shows the iPod's own time. */

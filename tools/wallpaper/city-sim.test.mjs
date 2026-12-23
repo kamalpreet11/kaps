@@ -389,3 +389,33 @@ test("city preview server: only the preview's own folders are served", async () 
     assert.equal(fileFor(root, refused), null, refused);
   }
 });
+
+test("city scene: night clouds catch the city's light and stand out from the sky", () => {
+  const sum = (c) => c[0] + c[1] + c[2];
+  const dark = [0, 0, 0];
+  const nightSky = [0.15, 0.18, 0.23]; // the overcast night sky behind them
+  for (const [kind, weather] of Object.entries(scene.WEATHER)) {
+    for (const depth of [0, 1, 2]) {
+      const tint = scene.cloudTint(dark, 1, weather, depth);
+      assert.ok(sum(tint) >= sum(nightSky) * (1 - 0.35 * scene.gloom(weather)) * 1.3, `${kind} clouds at depth ${depth} blend into the sky`);
+      for (const v of [...tint, ...scene.cloudTint([1, 1, 1], 1, weather, depth)]) assert.ok(v >= 0 && v <= 1, "a cloud's colour stays between 0 and 1");
+    }
+  }
+  const low = scene.cloudTint(dark, 1, scene.WEATHER.cloudy, 0);
+  const high = scene.cloudTint(dark, 1, scene.WEATHER.cloudy, 2);
+  assert.ok(sum(low) > sum(high), "clouds low over the skyline are the brightest");
+  assert.ok(low[0] - low[2] > high[0] - high[2] + 0.05, "and the warmest");
+  assert.ok(sum(scene.cloudTint(dark, 1, scene.WEATHER.rain, 2)) < sum(high), "rain cloud is darker than dry cloud");
+  assert.ok(Math.abs(scene.cloudTint([1, 1, 1], 0, scene.WEATHER.partly, 0)[0] - (1 - 0.45 * 0.16 * 0.4)) < 0.001, "by day the city adds nothing");
+});
+
+test("city scene: the moon shows softly behind clouds and faintly through them", () => {
+  const clear = scene.moonLight(-20, scene.WEATHER.clear);
+  assert.ok(Math.abs(clear.behind - 1) < 0.001 && clear.through === 0, "full strength on a clear night");
+  const cloudy = scene.moonLight(-20, scene.WEATHER.cloudy);
+  assert.ok(Math.abs(cloudy.behind - 0.45) < 0.001, "an overcast sky leaves it 45%");
+  assert.ok(cloudy.through > 0.15 && cloudy.through < cloudy.behind, "and it shines faintly through a cloud");
+  assert.ok(scene.moonLight(-20, scene.WEATHER.rain).through < cloudy.through, "less through rain cloud");
+  const day = scene.moonLight(10, scene.WEATHER.cloudy);
+  assert.ok(day.behind === 0 && day.through === 0, "by day it does not show");
+});

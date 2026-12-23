@@ -187,6 +187,31 @@ size_t kaps_city_cloud_field(double seconds, double cover, const kaps_city_frame
   return written;
 }
 
+double kaps_city_gloom(const kaps_city_weather *weather) {
+  return clamp01(weather->wet) * 0.42 + (weather->flash ? 0.14 : 0);
+}
+
+void kaps_city_cloud_tint(const double ambient[3], double lights, const kaps_city_weather *weather, int depth, double out[3]) {
+  static const double dusk[3] = {0.17, 0.19, 0.30};
+  const double base = fmax(fmax(fmax(ambient[0], ambient[1]), ambient[2]), 0.001);
+  const double dull = weather->cloud * weather->cloud, gloom = kaps_city_gloom(weather);
+  /* The city's light from below: warm and strong low over the skyline, cooler and weaker high up. */
+  static const double city[3][3] = {{0.34, 0.25, 0.17}, {0.25, 0.20, 0.17}, {0.18, 0.16, 0.17}};
+  const double *glow = city[depth < 0 ? 0 : (depth > 2 ? 2 : depth)];
+  const double lit = lights * lights * (1 - 0.35 * gloom);
+  for (int i = 0; i < 3; i++) {
+    const double own = (dusk[i] + (ambient[i] / base - dusk[i]) * fmin(1, base * 1.1)) * (1 - 0.45 * dull * (0.4 + weather->dim * 2)) * (1 - gloom);
+    out[i] = clamp01(own + glow[i] * lit);
+  }
+}
+
+kaps_city_moon_light kaps_city_moon_light_of(double sun, const kaps_city_weather *weather) {
+  const double dull = weather->cloud * weather->cloud;
+  const double up = clamp01((6 - sun) / 8);
+  kaps_city_moon_light light = {up * (1 - 0.55 * dull), up * 0.3 * dull * (1 - kaps_city_gloom(weather))};
+  return light;
+}
+
 /* --- the forecast card --- */
 
 #define CARD_PILL 38.0
