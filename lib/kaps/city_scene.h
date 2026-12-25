@@ -172,6 +172,16 @@ typedef struct {
 /* How strongly the moon shows, 0 to 1, for the sun's height and the weather. */
 kaps_city_moon_light kaps_city_moon_light_of(double sun, const kaps_city_weather *weather);
 
+typedef struct {
+  double share;            /* how far the sky has gone over to grey: 0 not at all, 1 fully */
+  double top[3], horizon[3]; /* the grey sky's two colours */
+  double clouds[3][3];     /* a cloud's colour at each depth, close to the sky's */
+  double glow;             /* how strongly the sun glows through; its disc does not show */
+} kaps_city_overcast;
+/* An overcast day: a closed pale grey sky. The grey goes as the sun sets, and other weather has none.
+ * `ambient` is the light on the city, already dimmed by the weather. */
+void kaps_city_overcast_of(double sun, const double ambient[3], const kaps_city_weather *weather, kaps_city_overcast *out);
+
 /* --- the forecast card --- */
 
 /* Shut, the card is out of sight below the screen and only its handle shows: a

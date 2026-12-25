@@ -503,7 +503,7 @@ function draw(minutes, phase, wall) {
   // Cloud dulls the sky toward grey and takes light off the city.
   const dull = cover * cover;
   const bright = Math.max(...now.ambient, now.lights * 0.3, 0.12) * (1 - weather.dim);
-  // Overcast is slate blue, not grey: the drawings never go colourless.
+  // Cloud turns the sky slate blue; only an overcast day goes grey, below.
   // Rain cloud is heavy: it darkens the sky behind it too.
   const heavy = scene.gloom(weather);
   const grey = [0.44 * bright * (1 - 0.4 * heavy), 0.52 * bright * (1 - 0.4 * heavy), 0.68 * bright * (1 - 0.3 * heavy)];
@@ -511,9 +511,14 @@ function draw(minutes, phase, wall) {
   lastWall = wall;
   wetness = scene.approach(wetness, weather.wet > 0 && rainPlate ? 1 : 0, passed, 0.125);
   whiteness = scene.approach(whiteness, weather.snow > 0 && snowPlate ? 1 : 0, passed, 0.125);
-  const top = now.skyTop.map((v, i) => v + (grey[i] * 0.85 - v) * dull * 0.9 + flash * 0.35);
-  const horizon = now.skyHorizon.map((v, i) => v + (grey[i] * 1.15 - v) * dull * 0.9 + flash * 0.35);
+  let top = now.skyTop.map((v, i) => v + (grey[i] * 0.85 - v) * dull * 0.9 + flash * 0.35);
+  let horizon = now.skyHorizon.map((v, i) => v + (grey[i] * 1.15 - v) * dull * 0.9 + flash * 0.35);
   const ambient = now.ambient.map((v, i) => v * (1 - weather.dim) * [1 - 0.05 * weather.wet, 1, 1][i] + flash * 0.25);
+  // An overcast day is a closed grey sky, not a blue one with clouds in it.
+  const over = scene.overcast(sun, ambient, weather);
+  const greyed = (from, to) => from.map((v, i) => v + (to[i] - v) * over.share);
+  top = greyed(top, over.top);
+  horizon = greyed(horizon, over.horizon);
 
   const ctx = screen.getContext("2d");
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
@@ -538,7 +543,7 @@ function draw(minutes, phase, wall) {
   if (sunAt.height > -4) {
     // A painted sun: a flat warm disc with a soft ink edge and a faint halo, never a glare.
     const low = Math.min(1, Math.max(0, 1 - sunAt.height / 18));
-    const seen = 1 - 0.85 * dull;
+    const seen = (1 - 0.85 * dull) * (1 - over.share);
     const r = SUN_RADIUS;
     if (low > 0) { // low in the sky it lights the air around it, from behind the buildings
       const glow = ctx.createRadialGradient(sunAt.x, sunAt.y, r, sunAt.x, sunAt.y, r * 7);
@@ -577,22 +582,33 @@ function draw(minutes, phase, wall) {
     ctx.globalAlpha = 1;
   };
   moonDrawn(moonSeen.behind);
+  // The sun behind an overcast sky: a pale brightening with no disc.
+  const sunGlow = (strength) => {
+    if (strength <= 0) return;
+    const glow = ctx.createRadialGradient(sunAt.x, sunAt.y, 0, sunAt.x, sunAt.y, SUN_RADIUS * 7);
+    glow.addColorStop(0, `rgba(255,250,237,${strength})`);
+    glow.addColorStop(1, "rgba(255,250,237,0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(sunAt.x - SUN_RADIUS * 7, sunAt.y - SUN_RADIUS * 7, SUN_RADIUS * 14, SUN_RADIUS * 14);
+  };
 
   // 3. Clouds drift behind the buildings: separate shapes at three depths, the near ones faster.
   if (cover > 0.02) {
     if (cover > 0.7) {  // an overcast deck behind the shapes
-      ctx.fillStyle = rgb(grey.map((v) => v * 1.1), Math.min(1, (cover - 0.7) * 2.6));
+      ctx.fillStyle = rgb(grey.map((v) => v * 1.1), Math.min(1, (cover - 0.7) * 2.6) * (1 - over.share));
       ctx.fillRect(0, 0, W, H * 0.5);
     }
+    sunGlow(over.glow);
     let tintedFor = -1; // the clouds come far ones first, so each depth's colour is mixed once
     for (const cloud of scene.cloudField(wall, cover, frame, manifest.clouds.length)) {
       const [x0, y0, x1, y1] = manifest.clouds[cloud.shape];
-      if (cloud.depth !== tintedFor) tinted(cloudLit, clouds, scene.cloudTint(ambient, now.lights, weather, cloud.depth), clouds.width, clouds.height);
+      if (cloud.depth !== tintedFor) tinted(cloudLit, clouds, greyed(scene.cloudTint(ambient, now.lights, weather, cloud.depth), over.clouds[cloud.depth]), clouds.width, clouds.height);
       tintedFor = cloud.depth;
-      ctx.globalAlpha = [0.8, 0.92, 1][cloud.depth];
+      ctx.globalAlpha = [0.8, 0.92, 1][cloud.depth] * (1 - 0.25 * over.share);
       ctx.drawImage(cloudLit, x0, y0, x1 - x0, y1 - y0, cloud.x, cloud.y, (x1 - x0) * cloud.scale * 0.55, (y1 - y0) * cloud.scale * 0.55);
     }
     ctx.globalAlpha = 1;
+    sunGlow(over.glow * 0.5);
     moonDrawn(moonSeen.through); // what shines through a cloud that crosses it
   }
 

@@ -577,6 +577,11 @@ static void draw_sun(kaps_city_place at, double seen) {
   draw_sky_sprite(scene->sun, at.x, at.y, SUN_RADIUS * 2 / 0.6, 1, 1 - 0.20 * low, 1 - 0.42 * low, seen);
 }
 
+/* The sun behind an overcast sky: a pale brightening with no disc. */
+static void draw_sun_glow(kaps_city_place at, double strength) {
+  draw_sky_sprite(scene->glow, at.x, at.y, SUN_RADIUS * 14, 1, 0.98, 0.93, strength);
+}
+
 /* The moon: the owner's photograph of the phase nearest tonight's. Its dark part is see-through, so the sky shows there. */
 static void draw_moon(kaps_city_place at, double phase, double seen) {
   const int which = kaps_city_moon_picture(phase, scene->moon_count);
@@ -1183,6 +1188,13 @@ static void draw_ticker_at(GLfloat x, GLfloat y, GLfloat from, GLfloat to) {
     horizon[i] = light.sky_horizon[i] + (slate[i] * 1.15 - light.sky_horizon[i]) * dull * 0.9 + flash * 0.35;
     ambient[i] = light.ambient[i] * (1 - sky_now->dim) * (i == 0 ? 1 - 0.05 * sky_now->wet : 1) + flash * 0.25;
   }
+  /* An overcast day is a closed grey sky, not a blue one with clouds in it. */
+  kaps_city_overcast grey;
+  kaps_city_overcast_of(sun, ambient, sky_now, &grey);
+  for (int i = 0; i < 3; i++) {
+    top[i] += (grey.top[i] - top[i]) * grey.share;
+    horizon[i] += (grey.horizon[i] - horizon[i]) * grey.share;
+  }
   wetness = kaps_city_approach(wetness, sky_now->wet > 0 && scene->have_rain ? 1 : 0, passed, 0.125);
   whiteness = kaps_city_approach(whiteness, sky_now->snow > 0 && scene->have_snow ? 1 : 0, passed, 0.125);
   static const double soaked[3] = {0.34, 0.26, 0.14};
@@ -1221,7 +1233,7 @@ static void draw_ticker_at(GLfloat x, GLfloat y, GLfloat from, GLfloat to) {
   kaps_city_place sun_at = kaps_city_sun_place(minutes, rises[0], rises[1], &frame);
   kaps_city_place moon_at = kaps_city_moon_place(minutes, rises[2], rises[3], &frame);
   end_shapes();
-  if (sun_at.height > -4) draw_sun(sun_at, 1 - 0.85 * dull);
+  if (sun_at.height > -4) draw_sun(sun_at, (1 - 0.85 * dull) * (1 - grey.share));
   const double phase = today != NULL && kaps_om_has(today->moon_phase) ? today->moon_phase : 0.62;
   const kaps_city_moon_light moon = kaps_city_moon_light_of(sun, sky_now);
   if (moon_at.height > 0 && moon.behind > 0) draw_moon(moon_at, phase, moon.behind);
@@ -1235,15 +1247,19 @@ static void draw_ticker_at(GLfloat x, GLfloat y, GLfloat from, GLfloat to) {
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
   }
   if (cover > 0.7) { /* an overcast deck behind the cloud shapes */
-    const double deck[4] = {slate[0] * 1.1, slate[1] * 1.1, slate[2] * 1.1, fmin(1, (cover - 0.7) * 2.6)};
+    const double deck[4] = {slate[0] * 1.1, slate[1] * 1.1, slate[2] * 1.1, fmin(1, (cover - 0.7) * 2.6) * (1 - grey.share)};
     draw_fan(scene->width / 2, 0, scene->width, scene->height * 0.5, 0, M_PI, deck, deck);
   }
   end_shapes();
+  if (grey.glow > 0) draw_sun_glow(sun_at, grey.glow);
 
   /* 2. Clouds drift behind the buildings: separate shapes at three depths, the near ones faster. */
   if (cover > 0.02 && scene->cloud_shape_count > 0) {
     double cloud_tint[3][3]; /* one colour for each depth */
-    for (int depth = 0; depth < 3; depth++) kaps_city_cloud_tint(ambient, light.lights, sky_now, depth, cloud_tint[depth]);
+    for (int depth = 0; depth < 3; depth++) {
+      kaps_city_cloud_tint(ambient, light.lights, sky_now, depth, cloud_tint[depth]);
+      for (int i = 0; i < 3; i++) cloud_tint[depth][i] += (grey.clouds[depth][i] - cloud_tint[depth][i]) * grey.share;
+    }
     kaps_city_cloud field[KAPS_CITY_MAX_CLOUDS];
     size_t count = kaps_city_cloud_field(wall, cover, &frame, scene->cloud_shape_count, field, KAPS_CITY_MAX_CLOUDS);
     static const double strength[3] = {0.8, 0.92, 1};
@@ -1251,10 +1267,12 @@ static void draw_ticker_at(GLfloat x, GLfloat y, GLfloat from, GLfloat to) {
       const city_rect shape = scene->cloud_shapes[field[i].shape];
       /* The sheet is half the size the rules measure clouds in. */
       const city_rect at = {(GLfloat)field[i].x, (GLfloat)field[i].y, (GLfloat)(shape.w * 2 * field[i].scale * 0.55), (GLfloat)(shape.h * 2 * field[i].scale * 0.55)};
-      set_colour(cloud_tint[field[i].depth], strength[field[i].depth], strength[field[i].depth]);
+      const double solid = strength[field[i].depth] * (1 - 0.25 * grey.share); /* softer edges in a grey sky */
+      set_colour(cloud_tint[field[i].depth], solid, solid);
       draw_sprite(&scene->clouds, shape, at);
     }
-    /* What shines through a cloud that crosses the moon. */
+    /* What shines through a cloud that crosses the sun or the moon. */
+    if (grey.glow > 0) draw_sun_glow(sun_at, grey.glow * 0.5);
     if (moon_at.height > 0 && moon.through > 0) draw_moon(moon_at, phase, moon.through);
   }
 

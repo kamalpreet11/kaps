@@ -212,6 +212,20 @@ kaps_city_moon_light kaps_city_moon_light_of(double sun, const kaps_city_weather
   return light;
 }
 
+void kaps_city_overcast_of(double sun, const double ambient[3], const kaps_city_weather *weather, kaps_city_overcast *out) {
+  static const double top[3] = {0.72, 0.735, 0.765}, horizon[3] = {0.86, 0.87, 0.885};
+  static const double clouds[3][3] = {{0.90, 0.915, 0.945}, {0.87, 0.885, 0.915}, {0.84, 0.855, 0.885}};
+  const int dry = weather->cloud >= 1 && weather->wet == 0 && weather->snow == 0;
+  const double bright = clamp01(fmax(fmax(ambient[0], ambient[1]), ambient[2]));
+  out->share = dry ? clamp01((sun + 4) / 10) : 0;
+  out->glow = 0.68 * out->share;
+  for (int i = 0; i < 3; i++) {
+    out->top[i] = top[i] * bright;
+    out->horizon[i] = horizon[i] * bright;
+    for (int depth = 0; depth < 3; depth++) out->clouds[depth][i] = clouds[depth][i] * bright;
+  }
+}
+
 /* --- the forecast card --- */
 
 #define CARD_PILL 38.0

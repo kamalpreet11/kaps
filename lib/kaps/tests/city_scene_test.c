@@ -283,6 +283,41 @@ int main(void) {
   moon = kaps_city_moon_light_of(10, kaps_city_weather_of(KAPS_CITY_CLOUDY));
   expect_true("by day it does not show", moon.behind == 0 && moon.through == 0);
 
+  /* An overcast day is grey, and its clouds read as one layer. */
+  static const double day_light[3] = {0.86, 0.86, 0.86};
+  kaps_city_overcast grey_noon, other;
+  kaps_city_overcast_of(50, day_light, kaps_city_weather_of(KAPS_CITY_CLOUDY), &grey_noon);
+  expect_near("an overcast noon is fully grey", grey_noon.share, 1, 0.0001);
+  int neutral = 1, pale = 1, one_layer = 1, others_keep = 1, no_jump = 1;
+  const double *greys[5] = {grey_noon.top, grey_noon.horizon, grey_noon.clouds[0], grey_noon.clouds[1], grey_noon.clouds[2]};
+  for (int i = 0; i < 5; i++) {
+    const double *c = greys[i];
+    if (fmax(fmax(c[0], c[1]), c[2]) - fmin(fmin(c[0], c[1]), c[2]) >= 0.08) neutral = 0;
+    for (int k = 0; k < 3; k++) {
+      if (c[k] <= 0.4 || c[k] > 1) pale = 0;
+      if (i >= 2 && fabs(c[k] - (grey_noon.top[k] + grey_noon.horizon[k]) / 2) >= 0.16) one_layer = 0;
+    }
+  }
+  expect_true("nothing in it is blue", neutral);
+  expect_true("it is a pale grey", pale);
+  expect_true("clouds are close to the sky's colour", one_layer);
+  expect_true("the sun is a faint glow", grey_noon.glow > 0.2 && grey_noon.glow < 0.7);
+  for (int k = 0; k < KAPS_CITY_WEATHER_KINDS; k++) {
+    if (k == KAPS_CITY_CLOUDY) continue;
+    kaps_city_overcast_of(50, day_light, kaps_city_weather_of(k), &other);
+    if (other.share != 0 || other.glow != 0) others_keep = 0;
+  }
+  expect_true("other weather keeps its own sky", others_keep);
+  double share_before = 1;
+  for (double height = 20; height >= -20; height -= 0.5) {
+    kaps_city_overcast_of(height, day_light, kaps_city_weather_of(KAPS_CITY_CLOUDY), &other);
+    if (other.share > share_before || share_before - other.share >= 0.12) no_jump = 0;
+    share_before = other.share;
+  }
+  expect_true("the grey goes with the light, without a jump", no_jump);
+  kaps_city_overcast_of(-6, day_light, kaps_city_weather_of(KAPS_CITY_CLOUDY), &other);
+  expect_true("an overcast night keeps its own sky", other.share == 0 && other.glow == 0);
+
   /* The billboards. */
   double cold[3], hot[3], now[3], was[3];
   kaps_city_temperature_colour(-8, cold);
