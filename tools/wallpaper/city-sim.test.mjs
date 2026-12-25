@@ -419,3 +419,30 @@ test("city scene: the moon shows softly behind clouds and faintly through them",
   const day = scene.moonLight(10, scene.WEATHER.cloudy);
   assert.ok(day.behind === 0 && day.through === 0, "by day it does not show");
 });
+
+test("city scene: an overcast day is grey, and its clouds read as one layer", () => {
+  const spread = (c) => Math.max(...c) - Math.min(...c);
+  const day = [0.86, 0.86, 0.86];
+  const noon = scene.overcast(50, day, scene.WEATHER.cloudy);
+  assert.equal(noon.share, 1, "an overcast noon is fully grey");
+  for (const colour of [noon.top, noon.horizon, ...noon.clouds]) {
+    assert.ok(spread(colour) < 0.08, "nothing in it is blue");
+    assert.ok(colour.every((v) => v > 0.4 && v <= 1), "it is a pale grey");
+  }
+  for (const cloud of noon.clouds) {
+    assert.ok(cloud.every((v, i) => Math.abs(v - (noon.top[i] + noon.horizon[i]) / 2) < 0.16), "clouds are close to the sky's colour");
+  }
+  assert.ok(noon.glow > 0.2 && noon.glow < 0.7, "the sun is a faint glow");
+  for (const kind of Object.keys(scene.WEATHER).filter((k) => k !== "cloudy")) {
+    const other = scene.overcast(50, day, scene.WEATHER[kind]);
+    assert.ok(other.share === 0 && other.glow === 0, `${kind} keeps its own sky`);
+  }
+  let last = 1;
+  for (let sun = 20; sun >= -20; sun -= 0.5) {
+    const { share } = scene.overcast(sun, day, scene.WEATHER.cloudy);
+    assert.ok(share <= last && last - share < 0.12, "the grey goes with the light, without a jump");
+    last = share;
+  }
+  const night = scene.overcast(-6, [0.2, 0.2, 0.3], scene.WEATHER.cloudy);
+  assert.ok(night.share === 0 && night.glow === 0, "an overcast night keeps its own sky");
+});

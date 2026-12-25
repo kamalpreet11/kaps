@@ -241,6 +241,22 @@ export function moonLight(sun, weather) {
   return { behind: up * (1 - 0.55 * dull), through: up * 0.3 * dull * (1 - gloom(weather)) };
 }
 
+// An overcast day: a closed pale grey sky, clouds close to its colour, and the sun a faint glow
+// with no disc. `share` is how far the sky has gone over to grey; it goes as the sun sets, and
+// other weather has none. `ambient` is the light on the city, already dimmed by the weather.
+const OVERCAST = {
+  top: [0.72, 0.735, 0.765],
+  horizon: [0.86, 0.87, 0.885],
+  clouds: [[0.9, 0.915, 0.945], [0.87, 0.885, 0.915], [0.84, 0.855, 0.885]],
+};
+export function overcast(sun, ambient, weather) {
+  const dry = weather.cloud >= 1 && weather.wet === 0 && weather.snow === 0;
+  const bright = clamp(Math.max(...ambient));
+  const share = dry ? clamp((sun + 4) / 10) : 0;
+  const lit = (colour) => colour.map((v) => v * bright);
+  return { share, glow: 0.68 * share, top: lit(OVERCAST.top), horizon: lit(OVERCAST.horizon), clouds: OVERCAST.clouds.map(lit) };
+}
+
 // --- the forecast card ---------------------------------------------------------
 
 // Shut, the card is out of sight below the screen and only its handle shows: a
