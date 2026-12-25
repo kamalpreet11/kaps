@@ -32,7 +32,7 @@ From Home, swipe to open a page, and swipe the opposite way or press Home to com
 
 Swipe down from Home. It lists Apps, Gallery, Wallpapers, Settings and Power; Apps and Gallery are greyed out and say "Coming later". Swipe up to go back, and System opens at this list again next time.
 
-**Wallpapers** lists the wallpapers, with a check mark on the one in use. **Still** is the picture; tap it and Home shows it straight away. **City** is a city seen from a balcony, lit for your weather city's time of day and weather, with its own clock in the sky. Tap City to open its page, where you choose it, pick the pet on the balcony (a cat, a beagle or none) and turn the billboards on or off.
+**Wallpapers** lists the wallpapers, with a check mark on the one in use. **Still** is the picture; tap it and Home shows it straight away. **City** is a city seen from a balcony, lit for your weather city's time of day and weather, with its own clock in the sky. Tap City to open its page, where you choose it, pick the pet on the balcony (a cat, a beagle or none) and turn the billboards on or off. The billboard's number is what it feels like outside.
 
 With City on Home, the tab at the bottom of the screen carries your city's name. Tap it and the forecast slides up: what it's like out now, then today and the next 6 days, each with its day, an icon, and its high and low. Tap a day and the scene shows that day's weather for 30 seconds. Tap the tab again to slide the forecast away; it also goes by itself 30 seconds after your last touch. Turn the iPod on its side and the city turns with it. Until the first forecast arrives, the city keeps the iPod's own time.
 

@@ -283,6 +283,8 @@ double kaps_city_marquee(double seconds, double text_width, double box_width, do
 
 /* --- the billboards --- */
 
+double kaps_city_panel_celsius(const kaps_om_current *outside) { return outside->apparent_temperature; }
+
 void kaps_city_temperature_colour(double celsius, double out[3]) {
   static const double at[4] = {0, 12, 22, 35};
   static const double colour[4][3] = {{0.16, 0.36, 0.78}, {0.12, 0.60, 0.62}, {0.92, 0.66, 0.20}, {0.84, 0.24, 0.18}};

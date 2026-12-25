@@ -8,6 +8,8 @@
 
 #include <stddef.h>
 
+#include "openmeteo.h"
+
 /* --- the sun and the moon --- */
 
 #define KAPS_CITY_SUN_PEAK 62.0    /* degrees at the middle of the day */
@@ -220,6 +222,9 @@ int kaps_city_drawer_timed_out(double since_touch);
 double kaps_city_marquee(double seconds, double text_width, double box_width, double gap, double speed);
 
 /* --- the billboards --- */
+
+/* The temperature panel's reading, in °C: what it feels like outside, or NaN when that is missing. */
+double kaps_city_panel_celsius(const kaps_om_current *outside);
 
 /* The temperature panel's colour: deep blue at freezing, through teal and amber, to red by 35. */
 void kaps_city_temperature_colour(double celsius, double out[3]);
