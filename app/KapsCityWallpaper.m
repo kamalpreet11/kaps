@@ -1291,9 +1291,10 @@ static void draw_ticker_at(GLfloat x, GLfloat y, GLfloat from, GLfloat to) {
     for (int i = 0; i < scene->board_count; i++) {
       double value = NAN, colour[3] = {0, 0, 0};
       char text[8];
-      if (scene->boards[i].shows == KAPS_CITY_SHOWS_TEMPERATURE && forecast != NULL && kaps_om_has(forecast->current.temperature)) {
-        kaps_city_temperature_colour(forecast->current.temperature, colour); /* the colour follows the real warmth, the number the chosen units */
-        value = kaps_weather_temperature(forecast->current.temperature, weather.units);
+      if (scene->boards[i].shows == KAPS_CITY_SHOWS_TEMPERATURE && forecast != NULL && kaps_om_has(kaps_city_panel_celsius(&forecast->current))) {
+        const double celsius = kaps_city_panel_celsius(&forecast->current);
+        kaps_city_temperature_colour(celsius, colour); /* the colour follows the warmth, the number the chosen units */
+        value = kaps_weather_temperature(celsius, weather.units);
       }
       kaps_city_panel_text(scene->boards[i].shows, value, text, sizeof text);
       if (text[0] == '\0') continue;

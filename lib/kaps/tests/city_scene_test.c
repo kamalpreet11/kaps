@@ -299,6 +299,10 @@ int main(void) {
     }
   }
   expect_true("the colour never jumps", even);
+  kaps_om_current outside = {.temperature = 4, .apparent_temperature = -2};
+  expect_near("the temperature billboard reads feels-like", kaps_city_panel_celsius(&outside), -2, 0);
+  outside.apparent_temperature = NAN;
+  expect_true("and nothing when feels-like is missing", isnan(kaps_city_panel_celsius(&outside)));
   char text[8];
   kaps_city_panel_text(KAPS_CITY_SHOWS_TEMPERATURE, 17.6, text, sizeof text);
   expect_str("a temperature is whole degrees", text, "18\xC2\xB0");

@@ -349,9 +349,9 @@ test("city scene: the temperature billboard is blue when cold and red when hot, 
 });
 
 test("city scene: a billboard shows a short number or nothing", () => {
-  assert.equal(scene.panelText("temperature", { temperature: 17.6 }), "18°");
-  assert.equal(scene.panelText("temperature", { temperature: -3.2 }), "-3°");
-  assert.equal(scene.panelText("temperature", { temperature: null }), "");
+  assert.equal(scene.panelText("temperature", { temperature: 20, feelsLike: 17.6 }), "18°");
+  assert.equal(scene.panelText("temperature", { temperature: 1, feelsLike: -3.2 }), "-3°");
+  assert.equal(scene.panelText("temperature", { temperature: 5, feelsLike: null }), "");
   assert.equal(scene.panelText("unread", { unread: 0 }), "");
   assert.equal(scene.panelText("unread", { unread: 4 }), "4");
   assert.equal(scene.panelText("unread", { unread: 23 }), "9+");

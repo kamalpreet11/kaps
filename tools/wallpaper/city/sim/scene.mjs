@@ -330,7 +330,7 @@ export function marquee(seconds, textWidth, boxWidth, gap = 40, speed = 24) {
 
 // A billboard is a small lit panel: on the iPod about 24 by 15 pixels, so it
 // shows a number, never a sentence. The temperature panel is coloured by how
-// warm it is: deep blue at freezing and below, through teal and amber, to red by 35.
+// warm it feels: deep blue at freezing and below, through teal and amber, to red by 35.
 export function temperatureColour(celsius) {
   const stops = [[0, [0.16, 0.36, 0.78]], [12, [0.12, 0.60, 0.62]], [22, [0.92, 0.66, 0.20]], [35, [0.84, 0.24, 0.18]]];
   if (celsius <= stops[0][0]) return stops[0][1];
@@ -343,10 +343,10 @@ export function temperatureColour(celsius) {
   return stops.at(-1)[1];
 }
 
-// What a panel says. Temperatures are whole degrees; unread counts stop at 9+,
+// What a panel says. The temperature is what it feels like, in whole degrees; unread counts stop at 9+,
 // and a count of nothing shows nothing (the billboard stays as the owner drew it).
 export function panelText(shows, data) {
-  if (shows === "temperature") return data.temperature === null || data.temperature === undefined ? "" : `${Math.round(data.temperature)}°`;
+  if (shows === "temperature") return data.feelsLike === null || data.feelsLike === undefined ? "" : `${Math.round(data.feelsLike)}°`;
   if (shows === "unread") return !data.unread ? "" : data.unread > 9 ? "9+" : String(data.unread);
   return "";
 }

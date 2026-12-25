@@ -54,7 +54,7 @@ flowchart LR
 2. The clock, in the sky, so the skyline crosses it.
 3. The city: the emptied day picture multiplied by the hour's tint. In rain or snow the wet or white version comes in over it first.
 4. The night picture and the string lights, added by how far on they are.
-5. Billboard panels, cars masked to the road, the train, fog, then the balcony again over all of them, and the pet: one still drawing, resting on the cushion.
+5. Billboard panels (the temperature panel's number and colour both come from the feels-like temperature, and it stays off without one), cars masked to the road, the train, fog, then the balcony again over all of them, and the pet: one still drawing, resting on the cushion.
 6. Rain or snow, then the forecast card's handle, or the card itself when it is open.
 
 ## The forecast card
