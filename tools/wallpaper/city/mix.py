@@ -64,6 +64,15 @@ def mix(layers, time, sun_layer=None):
     return out * cover + sky_gradient(height, width, time) * (1 - cover)
 
 
+NIGHT_SNOW = (0.36, 0.42, 0.58)  # the light on snow at night: dim and blue
+
+
+def snowy_night(day, snow, night):
+    """The night picture with snow lying where the snowy picture is whiter than the day's; lamps stay lit."""
+    lying = np.clip(((snow - day).min(axis=2, keepdims=True) - 0.08) / 0.22, 0.0, 1.0)
+    return night * (1 - lying) + np.maximum(night, snow * np.array(NIGHT_SNOW)) * lying
+
+
 def resize(image, width, height):
     """Area-average an image down (or repeat pixels up) to width x height."""
     rows = np.linspace(0, image.shape[0], height + 1).astype(int)
@@ -109,4 +118,14 @@ def selftest():
     # Layers are held in 8 bits.
     assert np.allclose(round8(np.array([0.5])) * 255, [128])
     assert resize(np.ones((8, 8, 3)), 4, 2).shape == (2, 4, 3)
+    # Snow at night: day picture, the same under snow, and the dry night, over bare brick, a snowy roof and a snowy lamp.
+    bare = np.array([[[0.5, 0.3, 0.2], [0.4, 0.4, 0.4], [0.4, 0.4, 0.4]]])
+    white = np.array([[[0.5, 0.3, 0.2], [0.9, 0.9, 0.95], [0.9, 0.9, 0.95]]])
+    dark = np.array([[[0.12, 0.08, 0.1], [0.1, 0.1, 0.15], [1.0, 0.85, 0.5]]])
+    night = snowy_night(bare, white, dark)
+    assert np.allclose(night[0, 0], dark[0, 0]), "a place with no snow on it looks as it does on a dry night"
+    assert (night[0, 1] > dark[0, 1] + 0.15).all(), "lying snow shows at night"
+    assert (night[0, 1] < white[0, 1] - 0.2).all(), "night snow is dimmer than day snow"
+    assert night[0, 1, 2] > night[0, 1, 0] + 0.1, "night snow is blue"
+    assert (night[0, 2] >= dark[0, 2]).all(), "a lamp under snow stays lit"
     print("mix self-test passed")

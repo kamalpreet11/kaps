@@ -193,6 +193,21 @@ int main(void) {
   expect_near("by day all the traffic is out", kaps_city_traffic(0), 1, 0);
   expect_true("at night about a third", kaps_city_traffic(1) < 0.5 && kaps_city_traffic(1) > 0.2);
 
+  /* Snow lying on the city at night: the snowy night picture comes in as the dry one goes out. */
+  expect_near("a dry night has no snowy picture", kaps_city_night_pictures(1, 0).snowy, 0, 0);
+  expect_near("and all of the dry one", kaps_city_night_pictures(1, 0).dry, 1, 0);
+  expect_near("settled snow brings all of the snowy one", kaps_city_night_pictures(1, 1).snowy, 1, 0);
+  expect_near("and none of the dry one", kaps_city_night_pictures(1, 1).dry, 0, 0);
+  expect_near("by day the snowy one is not added", kaps_city_night_pictures(0, 1).snowy, 0, 0);
+  int unbroken = 1;
+  for (double lights = 0; lights <= 1; lights += 0.25) {
+    for (double white = 0; white <= 1; white += 0.25) {
+      const kaps_city_night night = kaps_city_night_pictures(lights, white);
+      if (fabs(night.dry + night.snowy - lights) > 1e-9) unbroken = 0;
+    }
+  }
+  expect_true("the city's lights don't jump as snow settles", unbroken);
+
   /* Weather. */
   static const int codes[] = {0, 1, 2, 3, 45, 48, 51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 71, 73, 75, 77, 80, 81, 82, 85, 86, 95, 96, 99, 1234};
   int known = 1;

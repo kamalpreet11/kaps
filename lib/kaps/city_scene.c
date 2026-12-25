@@ -128,6 +128,13 @@ kaps_city_point kaps_city_car_place(double seconds, double x, double rest_y, int
 
 double kaps_city_traffic(double lights) { return 1 - 0.65 * lights; }
 
+/* --- snow at night --- */
+
+kaps_city_night kaps_city_night_pictures(double lights, double white) {
+  const kaps_city_night night = {lights * (1 - white), lights * white};
+  return night;
+}
+
 /* --- weather --- */
 
 static const kaps_city_weather weathers[KAPS_CITY_WEATHER_KINDS] = {

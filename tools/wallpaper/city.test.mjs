@@ -101,7 +101,7 @@ test("city plates: layers and previews are written at the size asked for, with n
   const run = plates("--demo", "--size", "40x60", "--out", out);
   assert.equal(run.status, 0, `${run.stdout.slice(-2000)}\n${run.stderr.slice(-2000)}`);
   const manifest = JSON.parse(readFileSync(join(out, "manifest.json"), "utf8"));
-  assert.deepEqual(Object.keys(manifest.layers).sort(), ["colour", "distance", "front", "lights", "road", "sky", "strings"]);
+  assert.deepEqual(Object.keys(manifest.layers).sort(), ["colour", "distance", "front", "lights", "road", "sky", "snow", "snow-night", "strings"]);
   assert.ok(manifest.movers.length >= 1, "what the emptied plate lost is found as a mover");
   assert.ok(existsSync(join(out, manifest.pieces.movers)) && existsSync(join(out, manifest.pieces.clouds)));
   for (const file of [...Object.values(manifest.layers), ...Object.values(manifest.previews)]) {

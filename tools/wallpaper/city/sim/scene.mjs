@@ -139,6 +139,12 @@ export function carPlace(seconds, car, vanish, bottom) {
 // How much of the traffic is out: all of it by day, about a third late at night.
 export const traffic = (lights) => 1 - 0.65 * lights;
 
+// --- snow at night -----------------------------------------------------------
+
+// How strongly each night picture is added: the snowy one comes in as the dry one
+// goes out, so the city's lights keep their strength. `white` is how far snow has settled.
+export const nightPictures = (lights, white) => ({ dry: lights * (1 - white), snowy: lights * white });
+
 // --- weather ---------------------------------------------------------------
 
 // What each kind of weather does to the scene. `cloud` is how much sky the

@@ -68,6 +68,7 @@ const picture = (file) => new Promise((done, failed) => {
 });
 const rainPlate = manifest.layers.rain ? await picture(manifest.layers.rain) : null;
 const snowPlate = manifest.layers.snow ? await picture(manifest.layers.snow) : null;
+const snowNight = manifest.layers["snow-night"] ? await picture(manifest.layers["snow-night"]) : null;
 const [colour, lights, strings, front, road, movers, clouds] = await Promise.all([
   picture(manifest.layers.colour), picture(manifest.layers.lights), picture(manifest.layers.strings),
   picture(manifest.layers.front), picture(manifest.layers.road), picture(manifest.pieces.movers), picture(manifest.pieces.clouds),
@@ -636,8 +637,12 @@ function draw(minutes, phase, wall) {
   litCtx.fillStyle = rgb(ambient);
   litCtx.fillRect(0, 0, W * scale, H * scale);
   litCtx.globalCompositeOperation = "lighter";
-  litCtx.globalAlpha = now.lights;
-  litCtx.drawImage(lights, 0, 0, W * scale, H * scale);
+  const night = scene.nightPictures(now.lights, snowNight ? whiteness : 0);
+  for (const [plate, share] of [[lights, night.dry], [snowNight, night.snowy]]) {
+    if (!plate || share <= 0) continue;
+    litCtx.globalAlpha = share;
+    litCtx.drawImage(plate, 0, 0, W * scale, H * scale);
+  }
   litCtx.globalAlpha = now.strings;
   litCtx.drawImage(strings, 0, 0, W * scale, H * scale);
   litCtx.drawImage(strings, 0, 0, W * scale, H * scale);

@@ -114,6 +114,17 @@ kaps_city_point kaps_city_car_place(double seconds, double x, double rest_y, int
 /* How much of the traffic is out: all by day, about a third late at night. */
 double kaps_city_traffic(double lights);
 
+/* --- snow at night --- */
+
+typedef struct {
+  double dry, snowy;
+} kaps_city_night;
+
+/* How strongly each night picture is added: the snowy one comes in as the dry
+ * one goes out, so the city's lights keep their strength. `white` is how far
+ * snow has settled, 0 to 1. */
+kaps_city_night kaps_city_night_pictures(double lights, double white);
+
 /* --- weather --- */
 
 typedef enum {
