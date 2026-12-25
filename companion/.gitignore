@@ -1,0 +1,10 @@
+.gradle/
+.kotlin/
+build/
+.idea/
+*.iml
+# The path to the Android SDK on this machine
+local.properties
+gradle/gradle-daemon-jvm.properties
+# The phone's broker login and certificate (docs/wiki/summoning.md)
+*.kaps-setup

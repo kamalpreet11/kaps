@@ -17,6 +17,7 @@ This page is the map. Each design has its own page:
 | Pages, swipes, app slots, Home, the clock and wallpapers | [The page shell, Home and wallpapers](page-shell.md) |
 | The HTTPS stack, its errors and `kaps-fetch` | [Network and TLS](network-and-tls.md) |
 | The chat page, its queue, retries and the request to the agent | [The chat with the agent](agent-chat.md) |
+| The summon page, the MQTT client and the phone app | [Summon](summon.md) |
 | The service registry, the iPod's config, the network and weather services | [Core services and the iPod's config](core-services.md) |
 | The charger rule, the light sensor and the backlight fade | [Power and brightness](power-and-brightness.md) |
 | The armv6 build, developer builds and the install layout | [Build and install](build-and-install.md) |
@@ -33,28 +34,29 @@ flowchart TB
     CS --> NET[HTTPS and TLS]
   end
   NET --> OM[Open-Meteo]
-  NET -- "checks, chat" --> PL[The platform: MQTT broker, agent in n8n]
+  NET -- "checks, chat, summons" --> PL[The platform: MQTT broker, agent in n8n]
 ```
 
 ## Code layout
 
 | Path | What it is |
 | --- | --- |
-| `app/` | The UIKit app, in Objective-C with manual reference counting: `main.m` and the app delegate, the page shell, Home and its wallpapers, the chat page, the placeholder pages, the System, Settings, Network, Weather, Wallpapers and Power screens, the power and light sensor code, the core services, the HTTPS wrapper, the developer screenshot listener, and the `Info.plist` template and wallpaper |
-| `lib/kaps/` | The shared C library: the version, the redirect rule, page navigation, app slots, clock text, power rules and brightness curve; the network stack (`buf`, `url`, `http`, `tls`, `https`, `neterr`), JSON, the iPod's config file, the core-services registry, Open-Meteo requests and replies (`openmeteo`), the weather rules (`weather`, `weather_codes`), the City wallpaper's words (`forecast_text`), the chat (`chat_queue`, `chat_protocol`, `chat_store`) and the wallpaper registry (`wallpapers`). The app and `kaps-fetch` link all of it, the tweak only `redirect.c`, and on the Mac `lib/kaps/tests/` tests it |
+| `app/` | The UIKit app, in Objective-C with manual reference counting: `main.m` and the app delegate, the page shell, Home and its wallpapers, the chat page, the Summon page, the placeholder pages, the System, Settings, Network, Weather, Wallpapers and Power screens, the power and light sensor code, the core services, the HTTPS wrapper, the developer screenshot listener, and the `Info.plist` template and wallpaper |
+| `lib/kaps/` | The shared C library: the version, the redirect rule, page navigation, app slots, clock text, power rules and brightness curve; the network stack (`buf`, `url`, `http`, `tls`, `https`, `neterr`), JSON, the iPod's config file, the core-services registry, Open-Meteo requests and replies (`openmeteo`), the weather rules (`weather`, `weather_codes`), the City wallpaper's words (`forecast_text`), the chat (`chat_queue`, `chat_protocol`, `chat_store`), Summon (`summon`) and the MQTT client under it (`mqtt`, `websocket`, `mqtt_session`) and the wallpaper registry (`wallpapers`). The app and `kaps-fetch` link all of it, the tweak only `redirect.c`, and on the Mac `lib/kaps/tests/` tests it |
+| `companion/` | The Kaps phone app for Android, in Kotlin |
 | `lib/kaps/tests/` | One test program per module, the `check.h` harness, and recorded Open-Meteo replies in `fixtures/` |
 | `lib/mbedtls-config/` | Kaps's changes to Mbed TLS's configuration |
 | `config/kaps.conf.example` | The shape of the iPod's own config file, with placeholders |
 | `tweak/` | `KapsTweak.m`, the SpringBoard tweak, and `KapsTweak.plist`, the filter that loads it into SpringBoard only |
 | `tools/kaps-notify/` | A small command-line tool that posts a Darwin notification on the iPod, used by `make screenshot` |
 | `tools/kaps-fetch/` | A command-line tool that makes one HTTPS request through Kaps's TLS stack and prints the result as JSON. Built for the iPod and for the Mac |
-| `tools/net/` | Node tests that run the Mac's `kaps-fetch` against local TLS servers |
+| `tools/net/` | Node tests that run the Mac's `kaps-fetch` against local TLS servers, and `kaps-mqtt` against a local broker |
 | `tools/toolchain/` | Node tests for the build output and the Makefile |
 | `tools/privacy-scan/` | The privacy scan |
 | `tools/wallpaper/` | The city wallpaper's tools for the Mac: the plate builder, the line-up step, the scene rules and the moving preview ([The city wallpaper](city-wallpaper.md)) |
 | `app/wallpapers/` | Each wallpaper's own pictures, copied into the app as they are |
 | `assets/` | The owner's pictures the city wallpaper is made from |
-| `Makefile` | `doctor`, `sdk`, `toolchain`, `vendor`, `build`, `test`, `install`, `reload`, `uninstall`, `screenshot` and `clean` |
+| `Makefile` | `doctor`, `sdk`, `toolchain`, `vendor`, `build`, `test`, `install`, `reload`, `uninstall`, `screenshot`, `companion-test`, `companion-install` and `clean` |
 | `build/`, `build/dev/` | Build output. `make DEV=1` builds into `build/dev/` with developer aids such as the screenshot listener; everyday builds go to `build/` without them |
 | `tools/sdk/`, `tools/Legacy-iOS-Kit*/` | Apple's SDK, the built linker and the jailbreak tool. They stay on the owner's machine: git ignores them and the privacy scan refuses to let them be committed |
 | `tools/vendor/` | Mbed TLS and the CA bundle, fetched by `make vendor` at pinned versions and checksums. Ignored and refused like `tools/sdk/` |

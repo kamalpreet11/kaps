@@ -16,6 +16,8 @@
   kaps_slots slots;
   kaps_page current;
   BOOL moving;
+  UILabel *banner; /* over every page while the owner is summoned */
+  BOOL bannerShown;
 }
 
 - (id)initWithPower:(KapsPower *)power services:(KapsCoreServices *)services;

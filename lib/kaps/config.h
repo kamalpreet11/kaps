@@ -48,6 +48,19 @@ typedef struct {
 /* Returns 1 when all four are set, and 0 otherwise. */
 int kaps_config_agent(const kaps_config *config, const char *dir, kaps_agent *out);
 
+/* How to reach the broker: `mqtt.url` (https:// or wss://), `mqtt.user`,
+ * `mqtt.password`, `mqtt.cert` and `mqtt.key`, with paths as for a check. */
+typedef struct {
+  char url[512]; /* always https:// */
+  char user[512];
+  char password[512];
+  char cert[512];
+  char key[512];
+} kaps_broker;
+
+/* Returns 1 when all five are set, and 0 otherwise. */
+int kaps_config_broker(const kaps_config *config, const char *dir, kaps_broker *out);
+
 /* What may be shown or logged about a secret: "set, 24 characters" or "not set". */
 void kaps_config_mask(const char *secret, char *buf, size_t size);
 

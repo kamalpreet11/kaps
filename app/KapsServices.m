@@ -2,6 +2,7 @@
 
 #import "KapsChatService.h"
 #import "KapsNetworkService.h"
+#import "KapsSummonService.h"
 #import "KapsWeatherService.h"
 
 #include "services.h"
@@ -13,6 +14,7 @@ static Class service_class(const char *service_id) {
   if (strcmp(service_id, "network") == 0) return [KapsNetworkService class];
   if (strcmp(service_id, "weather") == 0) return [KapsWeatherService class];
   if (strcmp(service_id, "chat") == 0) return [KapsChatService class];
+  if (strcmp(service_id, "summon") == 0) return [KapsSummonService class];
   return Nil;
 }
 

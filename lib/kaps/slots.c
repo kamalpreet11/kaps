@@ -5,12 +5,13 @@
 /* Every app Kaps knows. The first entry is the fallback for unknown ids. */
 static const kaps_app_info apps[] = {
     {"empty", "No app assigned"},
+    {"summon", "Summon"},
 };
 
 #define APP_COUNT (sizeof apps / sizeof apps[0])
 
 kaps_slots kaps_slots_default(void) {
-  kaps_slots slots = {"empty", "empty"};
+  kaps_slots slots = {"summon", "empty"};
   return slots;
 }
 

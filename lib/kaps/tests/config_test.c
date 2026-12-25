@@ -54,6 +54,19 @@ int main(void) {
   expect_int("the agent isn't set up with a line missing", kaps_config_agent(&a, "/d", &agent), 0);
   expect_int("nor with no lines", kaps_config_agent(&empty, "/d", &agent), 0);
 
+  const char *with_broker =
+      "mqtt.url = wss://mqtt.example.com/\nmqtt.user = kaps-ipod\nmqtt.password = ab=/+==\n"
+      "mqtt.cert = mqtt/client.pem\nmqtt.key = mqtt/client.key\n";
+  kaps_broker broker;
+  kaps_config_parse(with_broker, strlen(with_broker), &a);
+  expect_int("the broker is set up when all five lines are there", kaps_config_broker(&a, "/d", &broker), 1);
+  expect_str("a wss address is reached over https", broker.url, "https://mqtt.example.com/");
+  expect_str("a password keeps its equals signs", broker.password, "ab=/+==");
+  expect_str("the broker's certificate, from the folder", broker.cert, "/d/mqtt/client.pem");
+  kaps_config_parse(with_broker, strlen(with_broker) - 27, &a);
+  expect_int("the broker isn't set up with a line missing", kaps_config_broker(&a, "/d", &broker), 0);
+  expect_int("nor is it with no lines", kaps_config_broker(&empty, "/d", &broker), 0);
+
   char masked[64];
   kaps_config_mask(kaps_config_get(&c, "secret.token"), masked, sizeof masked);
   expect_str("a secret is shown only as its length", masked, "set, 10 characters");

@@ -8,7 +8,7 @@ flowchart TB
     SB[SpringBoard + KapsTweak] -- opens, Home button --> APP[Kaps app]
     APP --> HOME[Home: clock over a wallpaper]
     APP --> PAGES[System, chat, app slots]
-    APP --> SVC[Core services: network, weather, chat]
+    APP --> SVC[Core services: network, weather, chat, summon]
     PAGES -- reads --> SVC
     HOME -- reads --> SVC
     SVC --> TLS["Kaps's own TLS 1.2 and 1.3"]
@@ -26,7 +26,7 @@ flowchart TB
 
 ## Pages
 
-Home is the middle. Swipe down for System, up for the chat with your agent, and left or right for the two app slots. The slots are placeholders for now. System holds Wallpapers, Settings and Power, with Apps and Gallery listed as coming later. The design is in [The page shell, Home and wallpapers](../architecture/page-shell.md).
+Home is the middle. Swipe down for System, up for the chat with your agent, right for Summon, and left for an app slot that is still empty. System holds Wallpapers, Settings and Power, with Apps and Gallery listed as coming later. The design is in [The page shell, Home and wallpapers](../architecture/page-shell.md).
 
 ## Core services
 
@@ -37,6 +37,7 @@ There are three:
 - **network** checks that Kaps can reach each server it uses over a secure connection. It's what Settings → Network shows.
 - **weather** keeps one city's weather from Open-Meteo: current conditions, the next 48 hours and 7 days, in that city's own time zone. It refreshes every 30 minutes while Kaps is open and keeps the last forecast for when there's no Wi-Fi. Settings → Weather chooses the city and the units.
 - **chat** holds the conversation with your agent and sends your messages to it, one turn at a time. The agent itself, and everything it remembers, is in n8n on your platform. The design is in [The chat with the agent](../architecture/agent-chat.md).
+- **summon** calls your phone when someone holds your picture on the iPod, through the platform's MQTT broker. The Kaps phone app answers. The design is in [Summon](../architecture/summon.md).
 
 More services will join them the same way, such as one for MQTT. The design is in [Core services and the iPod's config](../architecture/core-services.md).
 
@@ -56,7 +57,7 @@ Network requests run one at a time in the background, so swipes and the clock ne
 | --- | --- | --- |
 | `/var/kaps/` | The app, the tweak and two command-line helpers, `kaps-fetch` and `kaps-notify` | `make install` from the Mac |
 | `/var/mobile/Library/Kaps/` | `kaps.conf` (servers to check, the agent's address and secret) and `mqtt/` (the iPod's client certificate and key) | You, over SSH. Never in the repository |
-| `/var/mobile/Library/Kaps/services/<id>/` | Each service's saved data: the weather city, units and last forecast, the last network check, the chat | Kaps |
+| `/var/mobile/Library/Kaps/services/<id>/` | Each service's saved data: the weather city, units and last forecast, the last network check, the chat, your name and picture for Summon | Kaps |
 
 Installing a new build replaces `/var/kaps/` and leaves `/var/mobile/Library/Kaps/` alone, so settings and certificates survive.
 

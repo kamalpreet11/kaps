@@ -15,3 +15,11 @@ agent.url = https://agent.<domain>/webhook/kaps
 agent.secret = <secret>
 agent.cert = mqtt/kaps-ipod.pem
 agent.key = mqtt/kaps-ipod.key
+
+# The broker behind Summon (swipe right from Home). The password is this iPod's own
+# broker login; the certificate is the same one as above.
+mqtt.url = wss://mqtt.<domain>/
+mqtt.user = kaps-ipod
+mqtt.password = <password>
+mqtt.cert = mqtt/kaps-ipod.pem
+mqtt.key = mqtt/kaps-ipod.key

@@ -22,6 +22,10 @@ kaps_net_error kaps_tls_connect(const char *host, unsigned short port, const kap
 kaps_net_error kaps_tls_write_all(kaps_tls *tls, const void *data, size_t len);
 /* Bytes read (> 0), 0 when the server closed the connection, or -1 with `error` set. */
 long kaps_tls_read(kaps_tls *tls, void *buf, size_t size, kaps_net_error *error);
+/* Waits until there is something to read, `wake_fd` (-1 for none) can be read,
+ * or `wait_ms` passes. For connections that stay open. */
+typedef enum { KAPS_TLS_NOTHING, KAPS_TLS_READABLE, KAPS_TLS_WOKEN } kaps_tls_event;
+kaps_tls_event kaps_tls_wait(kaps_tls *tls, int wake_fd, int wait_ms);
 const char *kaps_tls_version(const kaps_tls *tls); /* "TLSv1.3" */
 const char *kaps_tls_cipher(const kaps_tls *tls);
 void kaps_tls_close(kaps_tls *tls);

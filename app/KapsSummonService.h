@@ -1,0 +1,34 @@
+#import <UIKit/UIKit.h>
+
+#import "KapsServices.h"
+
+#include "summon.h"
+
+@class KapsSummonLink;
+
+/* The summon core service: keeps the connection to the broker while Kaps is in
+ * front, and what the phone set: the owner's name and picture. The rule is in
+ * lib/kaps/summon.c. Views read it and listen for KapsServiceDidChangeNotification. */
+@interface KapsSummonService : NSObject <KapsService> {
+  NSString *stateFile;
+  NSString *pictureFile;
+  kaps_summon summon;
+  NSString *owner;
+  UIImage *picture;
+  KapsSummonLink *link; /* nil while stopped, or not set up */
+  NSTimer *waitTimer;
+}
+
+@property (nonatomic, readonly) BOOL configured; /* kaps.conf has the broker's five lines */
+@property (nonatomic, readonly) kaps_summon_state state;
+@property (nonatomic, readonly) UIImage *picture; /* nil until the phone sends one */
+@property (nonatomic, readonly) NSString *initial;
+@property (nonatomic, readonly) NSString *title;
+@property (nonatomic, readonly) NSString *detail;
+
+/* Calls the owner. Does nothing while a summon is active or on its way. */
+- (void)summonOwner;
+/* The page was left: a failure isn't shown again. */
+- (void)forgetFailure;
+
+@end

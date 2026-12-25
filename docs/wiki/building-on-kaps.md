@@ -103,10 +103,10 @@ node tools/wallpaper/city/sim/serve.mjs
 
 ## Add an app to a slot
 
-The left and right pages are app slots. Both hold `empty` at launch, and nothing on the iPod changes them yet.
+The left and right pages are app slots. The left one holds Summon and the right one `empty`, and nothing on the iPod changes them yet.
 
 1. **Register it** in `lib/kaps/slots.c`: an id and a title. The first entry, `empty`, is the fallback for an unknown id, so add yours after it. Add a line to `lib/kaps/tests/slots_test.c`.
-2. **Build its view** in `+viewForAppId:frame:` in `app/KapsAppPages.m`, by `app->id`. Every id gets a placeholder until you add a branch for it.
+2. **Build its view** in `+viewForAppId:frame:services:` in `app/KapsAppPages.m`, by `app->id`. An id gets a placeholder until you add a branch for it.
 3. **Put it in a slot** by changing `kaps_slots_default()` in `lib/kaps/slots.c`, until there's a setting for it.
 
 ## When it goes wrong
