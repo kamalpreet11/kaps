@@ -62,8 +62,8 @@ typedef struct {
   double name_w;       /* how wide the city's name is drawn on the card's tab */
   GLfloat width, height, skyline, vanish_x, vanish_y;
   kaps_city_times times;
-  city_texture colour, lights, strings, front, road, rain, snow, movers, clouds, pet, sky;
-  BOOL have_rain, have_snow, have_pet;
+  city_texture colour, lights, strings, front, road, rain, snow, snow_night, movers, clouds, pet, sky;
+  BOOL have_rain, have_snow, have_snow_night, have_pet;
   char pet_name[16];
   city_rect strings_at, front_at;
   city_mover train, cars[MAX_CARS], still[MAX_STILL];
@@ -329,6 +329,7 @@ static BOOL load_scene(void) {
   /* The wet and snowy versions are extra: without them rain and snow still fall. */
   scene->have_rain = load_texture(@"rain.png", AS_PACKED, NO, &scene->rain);
   scene->have_snow = load_texture(@"snow.png", AS_PACKED, NO, &scene->snow);
+  scene->have_snow_night = load_texture(@"snow-night.png", AS_PACKED, NO, &scene->snow_night);
   scene->loaded = YES;
   return YES;
 }
@@ -432,10 +433,16 @@ static void draw_city_again(city_rect at, const city_texture *mask, BOOL where_m
     glBindTexture(GL_TEXTURE_2D, scene->snow.name);
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
   }
-  if (lights > 0.004) {
-    glBlendFunc(GL_ONE, GL_ONE);
-    glColor4f((GLfloat)lights, (GLfloat)lights, (GLfloat)lights, 1);
+  const kaps_city_night night = kaps_city_night_pictures(lights, scene->have_snow_night ? white : 0);
+  glBlendFunc(GL_ONE, GL_ONE);
+  if (night.dry > 0.004) {
+    glColor4f((GLfloat)night.dry, (GLfloat)night.dry, (GLfloat)night.dry, 1);
     glBindTexture(GL_TEXTURE_2D, scene->lights.name);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+  }
+  if (night.snowy > 0.004) {
+    glColor4f((GLfloat)night.snowy, (GLfloat)night.snowy, (GLfloat)night.snowy, 1);
+    glBindTexture(GL_TEXTURE_2D, scene->snow_night.name);
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
   }
 
@@ -1297,12 +1304,18 @@ static void draw_ticker_at(GLfloat x, GLfloat y, GLfloat from, GLfloat to) {
   /* In rain or snow the same drawing, painted wet or white, comes in over it. */
   if (wetness > 0.004) draw_plate(&scene->rain, ambient, wetness);
   if (whiteness > 0.004) draw_plate(&scene->snow, ambient, whiteness);
-  if (light.lights > 0.004) {
-    glBlendFunc(GL_ONE, GL_ONE);
-    glColor4f((GLfloat)light.lights, (GLfloat)light.lights, (GLfloat)light.lights, 1);
+  /* The night picture has a snowy version too: by night the tint is black, and snow would vanish with the rest. */
+  const kaps_city_night night = kaps_city_night_pictures(light.lights, scene->have_snow_night ? whiteness : 0);
+  glBlendFunc(GL_ONE, GL_ONE);
+  if (night.dry > 0.004) {
+    glColor4f((GLfloat)night.dry, (GLfloat)night.dry, (GLfloat)night.dry, 1);
     draw_part(&scene->lights, whole);
-    glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
   }
+  if (night.snowy > 0.004) {
+    glColor4f((GLfloat)night.snowy, (GLfloat)night.snowy, (GLfloat)night.snowy, 1);
+    draw_part(&scene->snow_night, whole);
+  }
+  glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
 
   /* 5. The billboards: lit panels with a number each. */
   if (billboards) {

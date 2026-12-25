@@ -169,6 +169,18 @@ test("city scene: there is less traffic at night", () => {
   assert.ok(scene.traffic(1) < 0.5 && scene.traffic(1) > 0.2);
 });
 
+test("city scene: at night snow lies on the city, coming in as the dry night picture goes out", () => {
+  assert.deepEqual(scene.nightPictures(1, 0), { dry: 1, snowy: 0 }, "a dry night");
+  assert.deepEqual(scene.nightPictures(1, 1), { dry: 0, snowy: 1 }, "a night under settled snow");
+  assert.deepEqual(scene.nightPictures(0, 1), { dry: 0, snowy: 0 }, "by day neither is added");
+  for (const lights of [0.2, 0.55, 1]) {
+    for (const white of [0, 0.3, 0.7, 1]) {
+      const { dry, snowy } = scene.nightPictures(lights, white);
+      assert.ok(Math.abs(dry + snowy - lights) < 1e-9, "the city's lights don't jump as snow settles");
+    }
+  }
+});
+
 test("city scene: every weather code the service sends has a scene", () => {
   for (const code of [0, 1, 2, 3, 45, 48, 51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 71, 73, 75, 77, 80, 81, 82, 85, 86, 95, 96, 99, 1234]) {
     assert.ok(scene.WEATHER[scene.weatherKind(code)], `code ${code}`);

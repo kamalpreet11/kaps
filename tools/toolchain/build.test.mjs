@@ -105,6 +105,9 @@ test("the app bundle carries the city wallpaper's layers, and the app links Open
   for (const sheet of ["movers.png", "clouds.png", "sky.png", "cat.png", "beagle.png", "front.png", "road.png", "strings.png"]) {
     assert.ok(existsSync(join(city, sheet)), `build/Kaps.app/wallpapers/city/portrait/${sheet} is missing`);
   }
+  for (const view of ["portrait", "landscape"]) {
+    assert.ok(existsSync(join(APP, "wallpapers/city", view, "snow-night.png")), `the ${view} view has no snow lying on it at night`);
+  }
   const linked = run("otool", ["-L", EXE]).stdout;
   assert.match(linked, /OpenGLES/, "the app does not link OpenGL ES");
   assert.match(linked, /QuartzCore/, "the app does not link QuartzCore");

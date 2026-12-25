@@ -324,7 +324,7 @@ def device_copy(folder, size, full, layers, manifest, cut, boxes, front, pet_art
         return [round(v * to_screen, 2) for v in box]
 
     scene = {"size": size, "skyline": manifest["skyline"], "vanish": on_screen(manifest["vanish"]), "times": manifest["times"]}
-    for name in ("colour", "lights", "rain", "snow"):
+    for name in ("colour", "lights", "rain", "snow", "snow-night"):
         if name in layers:
             write_png(os.path.join(folder, name + ".png"), layers[name])
     for name in ("front", "road"):  # masks: white, see-through where the city shows
@@ -421,6 +421,9 @@ def demo_art():
               "night-strings-off": register.knock(strings_off, (1.0, -2.0), (1.003, 1.004)),
               "frontkey": register.knock(front, (0.5, 1.0), (1.002, 0.998)),
               "roadkey": register.knock(keyed, (0.5, -1.0), (0.998, 1.002))}
+    snowy = master.copy()
+    snowy[int(height * 0.7):int(height * 0.7) + 12, 60:120] = (0.92, 0.93, 0.96)
+    plates["empty-snow"] = register.knock(snowy, (1.0, 1.0), (1.002, 1.001))
     return times, plates
 
 
@@ -509,6 +512,8 @@ def main():
     for extra, name in (("empty-rain", "rain"), ("empty-snow", "snow")):
         if extra in lined:  # the same drawing, wet or under snow, to blend over the day picture
             layers[name] = mix.resize(lined[extra] * cover[..., None], width, height)
+    if "snow" in layers:  # the night picture is added over a black city, so it needs lying snow of its own
+        layers["snow-night"] = mix.resize(mix.snowy_night(empty * cover[..., None], lined["empty-snow"] * cover[..., None], lights), width, height)
     layers = {name: mix.round8(layer) for name, layer in layers.items()}
     for name, layer in layers.items():
         manifest["layers"][name] = name + ".png"
