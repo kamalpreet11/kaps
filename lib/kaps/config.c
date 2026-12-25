@@ -97,6 +97,20 @@ int kaps_config_agent(const kaps_config *config, const char *dir, kaps_agent *ou
   return out->url[0] && out->secret[0] && out->cert[0] && out->key[0];
 }
 
+int kaps_config_broker(const kaps_config *config, const char *dir, kaps_broker *out) {
+  const char *url = kaps_config_get(config, "mqtt.url");
+  const char *user = kaps_config_get(config, "mqtt.user");
+  const char *password = kaps_config_get(config, "mqtt.password");
+  memset(out, 0, sizeof *out);
+  if (url && strncmp(url, "wss://", 6) == 0) snprintf(out->url, sizeof out->url, "https://%s", url + 6);
+  else if (url) snprintf(out->url, sizeof out->url, "%s", url);
+  if (user) snprintf(out->user, sizeof out->user, "%s", user);
+  if (password) snprintf(out->password, sizeof out->password, "%s", password);
+  resolve(out->cert, sizeof out->cert, dir, kaps_config_get(config, "mqtt.cert"));
+  resolve(out->key, sizeof out->key, dir, kaps_config_get(config, "mqtt.key"));
+  return out->url[0] && out->user[0] && out->password[0] && out->cert[0] && out->key[0];
+}
+
 void kaps_config_mask(const char *secret, char *buf, size_t size) {
   if (secret == NULL || secret[0] == '\0') snprintf(buf, size, "not set");
   else snprintf(buf, size, "set, %lu characters", (unsigned long)strlen(secret));

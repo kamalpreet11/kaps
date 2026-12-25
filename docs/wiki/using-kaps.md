@@ -26,7 +26,10 @@ From Home, swipe to open a page, and swipe the opposite way or press Home to com
 | --- | --- |
 | Down | System |
 | Up | The chat with your agent ([Chatting with the agent](chatting-with-the-agent.md)). Swipe down on its title bar to close it |
-| Left or right | App slots. Each says "No app assigned" until there are apps |
+| Right | Summon: hold the picture to call the owner's phone ([Summoning the owner](summoning.md)) |
+| Left | An app slot. It says "No app assigned" until there is an app for it |
+
+While the owner is summoned, an orange banner says so at the top of every page.
 
 ## The System page
 

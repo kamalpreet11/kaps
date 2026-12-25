@@ -357,6 +357,19 @@ long kaps_tls_read(kaps_tls *tls, void *buf, size_t size, kaps_net_error *error)
   }
 }
 
+kaps_tls_event kaps_tls_wait(kaps_tls *tls, int wake_fd, int wait_ms) {
+  /* Bytes Mbed TLS has already taken off the socket would never wake select. */
+  if (mbedtls_ssl_get_bytes_avail(&tls->ssl) > 0 || mbedtls_ssl_check_pending(&tls->ssl)) return KAPS_TLS_READABLE;
+  fd_set set;
+  FD_ZERO(&set);
+  FD_SET(tls->net.fd, &set);
+  if (wake_fd >= 0) FD_SET(wake_fd, &set);
+  struct timeval tv = {wait_ms / 1000, (wait_ms % 1000) * 1000};
+  int top = wake_fd > tls->net.fd ? wake_fd : tls->net.fd;
+  if (select(top + 1, &set, NULL, NULL, &tv) <= 0) return KAPS_TLS_NOTHING;
+  return wake_fd >= 0 && FD_ISSET(wake_fd, &set) ? KAPS_TLS_WOKEN : KAPS_TLS_READABLE;
+}
+
 const char *kaps_tls_version(const kaps_tls *tls) { return mbedtls_ssl_get_version(&tls->ssl); }
 
 const char *kaps_tls_cipher(const kaps_tls *tls) { return mbedtls_ssl_get_ciphersuite(&tls->ssl); }

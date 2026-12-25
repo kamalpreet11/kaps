@@ -14,14 +14,17 @@ covers:
 
 # Core services and the iPod's config
 
-Core services are system-level providers that wallpapers and apps read from, so no view goes to the network itself. `lib/kaps/services.c` lists them, and `KapsCoreServices` creates one instance of each at launch, gives it a state folder, and starts and stops them all together. Three exist: **network**, which checks the servers Kaps uses, **weather**, which keeps one city's forecast from Open-Meteo, and **chat**, which holds the conversation with the agent. What must never be in the repository, such as server addresses and certificate paths, comes from the iPod's own config file.
+Core services are system-level providers that wallpapers and apps read from, so no view goes to the network itself. `lib/kaps/services.c` lists them, and `KapsCoreServices` creates one instance of each at launch, gives it a state folder, and starts and stops them all together. Four exist: **network**, which checks the servers Kaps uses, **weather**, which keeps one city's forecast from Open-Meteo, **chat**, which holds the conversation with the agent, and **summon**, which calls the owner's phone. What must never be in the repository, such as server addresses and certificate paths, comes from the iPod's own config file.
 
 ```mermaid
 flowchart LR
-  REG[services.c: network, weather, chat] --> CORE[KapsCoreServices]
+  REG[services.c: network, weather, chat, summon] --> CORE[KapsCoreServices]
   CORE --> NET[KapsNetworkService]
   CORE --> WX[KapsWeatherService]
   CORE --> CHAT[KapsChatService]
+  CORE --> SUM[KapsSummonService]
+  CONF --> SUM
+  SUM --> MQTT[MQTT session]
   CONF["kaps.conf on the iPod"] --> NET
   CONF --> CHAT
   CHAT --> HTTPS
@@ -37,10 +40,11 @@ flowchart LR
 | --- | --- | --- |
 | Registry | Each service's id and title, in start order; the state folder for an id (ids may not contain `/` or `..`); when services should run | `lib/kaps/services.c` |
 | Service host | Maps each id to its class in `service_class()`, creates the instances and their folders, starts and stops them. An id with no class is logged and skipped | `app/KapsServices.m` |
-| Config | Reads `kaps.conf` and turns its `check.*` lines into the list of servers to check and its `agent.*` lines into the agent's address, secret and certificate | `lib/kaps/config.c` |
+| Config | Reads `kaps.conf` and turns its `check.*` lines into the list of servers to check and its `agent.*` lines into the agent's address, secret and certificate, and its `mqtt.*` lines into the broker's address, login and certificate | `lib/kaps/config.c` |
 | network service | Checks each server and keeps the last results | `app/KapsNetworkService.m` |
 | weather service | Fetches, keeps and refreshes one city's forecast; searches for cities | `app/KapsWeatherService.m` |
 | chat service | Sends messages to the agent and keeps the conversation ([The chat with the agent](agent-chat.md)) | `app/KapsChatService.m` |
+| summon service | Calls the owner's phone through the broker, and keeps the owner's name and picture ([Summon](summon.md)) | `app/KapsSummonService.m` |
 | Open-Meteo | Builds the request URLs and reads the replies into plain structs | `lib/kaps/openmeteo.c` |
 | Weather rules | When to refresh, when data is stale, unit conversion, age text, city time | `lib/kaps/weather.c` |
 | Weather codes | The WMO weather code's text ("Partly cloudy") | `lib/kaps/weather_codes.c` |
@@ -70,10 +74,11 @@ Everything lives on the iPod in `/var/mobile/Library/Kaps/`. Installs never touc
 
 | Path | What it holds | Written by |
 | --- | --- | --- |
-| `kaps.conf` | `key = value` lines, `#` for comments; a later line for a key replaces an earlier one; at most 64 keys. Each `check.<name>.url` adds a server, with optional `.cert` and `.key` paths relative to the folder unless they start with `/`. Names are under 32 characters. `agent.url`, `agent.secret`, `agent.cert` and `agent.key` set up the chat, and all four are needed | The owner, over SSH, from `config/kaps.conf.example` |
+| `kaps.conf` | `key = value` lines, `#` for comments; a later line for a key replaces an earlier one; at most 64 keys. Each `check.<name>.url` adds a server, with optional `.cert` and `.key` paths relative to the folder unless they start with `/`. Names are under 32 characters. `agent.url`, `agent.secret`, `agent.cert` and `agent.key` set up the chat, and all four are needed. `mqtt.url`, `mqtt.user`, `mqtt.password`, `mqtt.cert` and `mqtt.key` set up Summon, and all five are needed; the address may start with `wss://` or `https://` | The owner, over SSH, from `config/kaps.conf.example` |
 | `mqtt/` | The iPod's client certificate and key, for the broker and the agent | The owner, over SSH |
 | `services/network/last-check.plist` | When the last check ran and each server's outcome: never paths, secrets or replies | The network service |
 | `services/chat/chat.json` | The conversation, the draft and what is waiting to go, mode 600 | The chat service |
+| `services/summon/` | The last summon and clear, the owner's name and picture | The summon service |
 | `services/weather/settings.plist` | The city and units | The weather service |
 | `services/weather/forecast.json` | The last good reply, parsed again at launch so the forecast is there offline | The weather service |
 | `services/weather/status.plist` | When it last fetched, and the last error | The weather service |

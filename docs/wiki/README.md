@@ -8,6 +8,7 @@ Start with [Getting started](getting-started.md). It says what Kaps is, what wor
 
 - [How Kaps works](how-kaps-works.md): what runs where and what talks to what.
 - [Using Kaps](using-kaps.md): what each screen on the iPod does.
+- [Summoning the owner](summoning.md): call your phone from the iPod, and the Kaps phone app.
 
 ## Setting up the iPod
 

@@ -76,7 +76,8 @@ HOST_CFLAGS := -Wall -Werror -Ilib/kaps $(DEFINES) $(MBED_FLAGS)
 LIB_MODULES := version redirect nav slots clock power brightness \
                buf json url neterr http tls https config services \
                weather_codes weather openmeteo forecast_text wallpapers city_scene \
-               chat_queue chat_protocol chat_store
+               chat_queue chat_protocol chat_store \
+               mqtt websocket summon mqtt_session
 LIB_SRC     := $(patsubst %,lib/kaps/%.c,$(LIB_MODULES))
 HOST_TESTS  := $(patsubst %,$(BUILD)/host/%_test,$(LIB_MODULES))
 
@@ -97,6 +98,7 @@ APP_SRC   := app/main.m app/KapsAppDelegate.m app/KapsShellController.m app/Kaps
              app/KapsLightSensor.m app/KapsScreenshot.m app/KapsServices.m app/KapsHTTPS.m \
              app/KapsNetworkService.m app/KapsNetworkController.m app/KapsWeatherService.m \
              app/KapsWeatherController.m app/KapsChatService.m app/KapsChatView.m \
+             app/KapsSummonService.m app/KapsSummonLink.m app/KapsSummonView.m \
              app/KapsWallpapers.m app/KapsCityWallpaper.m $(LIB_SRC)
 # Each wallpaper's own pictures, copied into the app as they are.
 WALLPAPER_FILES := $(shell find app/wallpapers -type f 2>/dev/null)
@@ -108,7 +110,7 @@ TWEAK_OBJ := $(patsubst %,$(OBJ)/ios/%.o,$(TWEAK_SRC))
 NOTIFY_OBJ := $(OBJ)/ios/tools/kaps-notify/kaps-notify.c.o
 FETCH_OBJ  := $(patsubst %,$(OBJ)/ios/%.o,$(FETCH_SRC))
 
-.PHONY: build doctor sdk toolchain vendor test install reload uninstall screenshot clean dev-marker
+.PHONY: build doctor sdk toolchain vendor test install reload uninstall screenshot clean dev-marker companion-test companion-install
 .DEFAULT_GOAL := build
 
 build: vendor doctor $(APP)/Kaps dev-marker $(APP)/Info.plist $(APP)/Wallpaper.png $(APP_WALLPAPERS) $(APP)/cacert.pem $(TWEAK) $(FILTER) \
@@ -185,7 +187,7 @@ $(FILTER): tweak/KapsTweak.plist
 # Each library module has a test in lib/kaps/tests/<module>_test.c. Tests link
 # the whole library and Mbed TLS, both built for the Mac. tools/net/ runs the
 # host kaps-fetch against local TLS servers.
-test: $(HOST_TESTS) $(BUILD)/host/kaps-fetch
+test: $(HOST_TESTS) $(BUILD)/host/kaps-fetch $(BUILD)/host/kaps-mqtt
 	@status=0; for t in $(HOST_TESTS); do $$t || status=1; done; exit $$status
 
 $(BUILD)/host/obj/%.o: % Makefile
@@ -209,7 +211,22 @@ $(BUILD)/host/%_test: lib/kaps/tests/%_test.c lib/kaps/tests/check.h $(HOST_LIBS
 $(BUILD)/host/kaps-fetch: $(BUILD)/host/obj/tools/kaps-fetch/kaps-fetch.c.o $(HOST_LIBS)
 	$(HOST_CC) $^ -o $@
 
--include $(patsubst %,$(BUILD)/host/obj/%.d,$(LIB_SRC) tools/kaps-fetch/kaps-fetch.c)
+# Drives one broker connection from the command line, for tools/net/mqtt.test.mjs.
+$(BUILD)/host/kaps-mqtt: $(BUILD)/host/obj/tools/net/kaps-mqtt.c.o $(HOST_LIBS)
+	$(HOST_CC) $^ -o $@
+
+-include $(patsubst %,$(BUILD)/host/obj/%.d,$(LIB_SRC) tools/net/kaps-mqtt.c tools/kaps-fetch/kaps-fetch.c)
+
+# --- The phone app (companion/) -----------------------------------------
+
+# Gradle needs a JDK: JAVA_HOME if it is set, else the one in Android Studio.
+JAVA_HOME ?= /Applications/Android Studio.app/Contents/jbr/Contents/Home
+companion-test:
+	cd companion && JAVA_HOME="$(JAVA_HOME)" ./gradlew -q testDebugUnitTest
+
+# Builds the app and puts it on the Android phone connected over USB.
+companion-install:
+	cd companion && JAVA_HOME="$(JAVA_HOME)" ./gradlew -q installDebug
 
 # --- Third-party sources ------------------------------------------------
 

@@ -9,7 +9,7 @@ covers:
 
 # Connecting Kaps to the platform
 
-How to give the iPod what it needs to reach the platform's servers: its config file, its client certificate and its secret for the agent. Both live only on the iPod, never in this repository.
+How to give the iPod what it needs to reach the platform's servers: its config file, its client certificate, its secret for the agent and its login for the broker. They live only on the iPod, never in this repository.
 
 ## What goes on the iPod
 
@@ -17,7 +17,7 @@ Everything sits in `/var/mobile/Library/Kaps/`, owned by `mobile` and readable o
 
 | File | What it is |
 | --- | --- |
-| `kaps.conf` | The servers Settings → Network checks, how to reach the agent, and the paths to the client certificate. Start from `config/kaps.conf.example` in this repository |
+| `kaps.conf` | The servers Settings → Network checks, how to reach the agent and the broker, and the paths to the client certificate. Start from `config/kaps.conf.example` in this repository |
 | `mqtt/kaps-ipod.pem` | The iPod's client certificate, from the platform's MQTT CA |
 | `mqtt/kaps-ipod.key` | Its private key |
 | `services/<id>/` | Each core service's saved state. Kaps creates these itself |
@@ -70,6 +70,20 @@ agent.key = mqtt/kaps-ipod.key
 ```
 
 Running `add` again makes a new secret and the old one stops working. `n8n/kaps/device.sh remove kaps-ipod` shuts the iPod out at once.
+
+## Let the iPod summon you
+
+[Summoning](summoning.md) goes through the platform's MQTT broker. The certificate is the same one, and the login is the iPod's own: user `kaps-ipod`, with the password in `MQTT_KAPS_IPOD_PASSWORD` in the platform's `mqtt/.env`. Add it to `kaps.conf`:
+
+```
+mqtt.url = wss://mqtt.<domain>/
+mqtt.user = kaps-ipod
+mqtt.password = <password>
+mqtt.cert = mqtt/kaps-ipod.pem
+mqtt.key = mqtt/kaps-ipod.key
+```
+
+Kaps reads the lines when the iPod unlocks.
 
 ## Check it
 

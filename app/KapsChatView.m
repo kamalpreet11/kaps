@@ -212,6 +212,12 @@ static UIFont *small_font(void) { return [UIFont systemFontOfSize:12]; }
   list.frame = CGRectMake(0, TITLE_HEIGHT, width, bottom - barHeight - TITLE_HEIGHT);
 }
 
+/* The summon banner takes the top of the screen from the page, and gives it back. */
+- (void)layoutSubviews {
+  [super layoutSubviews];
+  [self arrange];
+}
+
 - (void)keyboardMoved:(NSNotification *)note {
   if (self.superview == nil && keyboard == 0) return;
   NSDictionary *info = [note userInfo];
