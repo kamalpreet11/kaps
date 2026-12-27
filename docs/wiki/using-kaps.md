@@ -33,7 +33,7 @@ While the owner is summoned, an orange banner says so at the top of every page.
 
 ## The System page
 
-Swipe down from Home. It lists Apps, Gallery, Wallpapers, Settings and Power; Apps and Gallery are greyed out and say "Coming later". Swipe up to go back, and System opens at this list again next time.
+Swipe down from Home. It lists Wallpapers, Settings and Power. Swipe up to go back, and System opens at this list again next time.
 
 **Wallpapers** lists the wallpapers, with a check mark on the one in use. **Still** is the picture; tap it and Home shows it straight away. **City** is a city seen from a balcony, lit for your weather city's time of day and weather, with its own clock in the sky. Tap City to open its page, where you choose it, pick the pet on the balcony (a cat, a beagle or none) and turn the billboards on or off. The billboard's number is what it feels like outside.
 

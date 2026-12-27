@@ -4,20 +4,16 @@
 #import "KapsSettingsController.h"
 #import "KapsWallpapers.h"
 
-enum { ROW_APPS, ROW_GALLERY, ROW_WALLPAPERS, ROW_SETTINGS, ROW_POWER, ROW_COUNT };
+enum { ROW_WALLPAPERS, ROW_SETTINGS, ROW_POWER, ROW_COUNT };
 
 static NSString *row_title(NSInteger row) {
   switch (row) {
-    case ROW_APPS: return @"Apps";
-    case ROW_GALLERY: return @"Gallery";
     case ROW_WALLPAPERS: return @"Wallpapers";
     case ROW_SETTINGS: return @"Settings";
     case ROW_POWER: return @"Power";
   }
   return nil;
 }
-
-static BOOL row_works(NSInteger row) { return row == ROW_WALLPAPERS || row == ROW_SETTINGS || row == ROW_POWER; }
 
 /* The list of sections. */
 @interface KapsSystemListController : UITableViewController {
@@ -57,30 +53,15 @@ static BOOL row_works(NSInteger row) { return row == ROW_WALLPAPERS || row == RO
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
   UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"row"];
   if (cell == nil) {
-    cell = [[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:@"row"] autorelease];
+    cell = [[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"row"] autorelease];
   }
-  NSInteger row = indexPath.row;
-  cell.textLabel.text = row_title(row);
-  if (row_works(row)) {
-    cell.detailTextLabel.text = nil;
-    cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
-    cell.selectionStyle = UITableViewCellSelectionStyleBlue;
-    cell.textLabel.textColor = [UIColor blackColor];
-  } else {
-    cell.detailTextLabel.text = @"Coming later";
-    cell.accessoryType = UITableViewCellAccessoryNone;
-    cell.selectionStyle = UITableViewCellSelectionStyleNone;
-    cell.textLabel.textColor = [UIColor grayColor];
-  }
+  cell.textLabel.text = row_title(indexPath.row);
+  cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
   return cell;
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section {
   return @"Swipe up to go back to Home.";
-}
-
-- (NSIndexPath *)tableView:(UITableView *)tableView willSelectRowAtIndexPath:(NSIndexPath *)indexPath {
-  return row_works(indexPath.row) ? indexPath : nil;
 }
 
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {

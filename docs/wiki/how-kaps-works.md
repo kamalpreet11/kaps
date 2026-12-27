@@ -26,7 +26,7 @@ flowchart TB
 
 ## Pages
 
-Home is the middle. Swipe down for System, up for the chat with your agent, right for Summon, and left for an app slot that is still empty. System holds Wallpapers, Settings and Power, with Apps and Gallery listed as coming later. The design is in [The page shell, Home and wallpapers](../architecture/page-shell.md).
+Home is the middle. Swipe down for System, up for the chat with your agent, right for Summon, and left for an app slot that is still empty. System holds Wallpapers, Settings and Power. The design is in [The page shell, Home and wallpapers](../architecture/page-shell.md).
 
 ## Core services
 
