@@ -52,7 +52,7 @@ The two tiles at the bottom are world clocks. Tap one, type a city, tap Search a
 
 When a meeting starts, the whole screen turns amber on every page: the time, "In Meeting", and "Back at" with the time the meeting ends. Meetings that run into each other count as one. Swipes and the Home button do nothing until it ends, and then Kaps is back on the page it was on.
 
-Your picture stays at the bottom with "Press and hold to summon" and your name, so someone can still call you. To end the amber screen early, turn off **Meetings on the iPod** in the phone app.
+Your picture stays at the bottom with "PRESS AND HOLD TO SUMMON" curved round it and your name on a plate, so someone can still call you. To end the amber screen early, turn off **Meetings on the iPod** in the phone app.
 
 Kaps only runs while the iPod is awake, so an iPod that was asleep shows the amber screen as soon as it wakes.
 

@@ -100,7 +100,7 @@ int kaps_summon_is_picture(const void *data, size_t len) {
 
 void kaps_summon_title(const kaps_summon *s, const char *owner, char *buf, size_t size) {
   switch (kaps_summon_state_of(s)) {
-    case KAPS_SUMMON_IDLE: snprintf(buf, size, "Summon %s", owner); break;
+    case KAPS_SUMMON_IDLE: snprintf(buf, size, "Press and hold to summon"); break;
     case KAPS_SUMMON_SENDING: snprintf(buf, size, "Calling %s", owner); break;
     case KAPS_SUMMON_ACTIVE: snprintf(buf, size, "%s has been summoned", owner); break;
     case KAPS_SUMMON_FAILED: snprintf(buf, size, "Couldn't reach %s", owner); break;
@@ -110,20 +110,12 @@ void kaps_summon_title(const kaps_summon *s, const char *owner, char *buf, size_
 void kaps_summon_detail(const kaps_summon *s, char *buf, size_t size) {
   const char *text = "";
   switch (kaps_summon_state_of(s)) {
-    case KAPS_SUMMON_IDLE: text = "Press and hold"; break;
+    case KAPS_SUMMON_IDLE:
     case KAPS_SUMMON_SENDING: break;
     case KAPS_SUMMON_ACTIVE: text = "Waiting for an answer"; break;
     case KAPS_SUMMON_FAILED: text = "Try again."; break;
   }
   snprintf(buf, size, "%s", text);
-}
-
-void kaps_summon_meeting_line(const kaps_summon *s, const char *owner, char *buf, size_t size) {
-  switch (kaps_summon_state_of(s)) {
-    case KAPS_SUMMON_IDLE: snprintf(buf, size, "Press and hold to summon %s", owner); break;
-    case KAPS_SUMMON_FAILED: snprintf(buf, size, "Couldn't reach %s. Try again.", owner); break;
-    default: kaps_summon_title(s, owner, buf, size); break;
-  }
 }
 
 void kaps_summon_initial(const char *owner, char buf[8]) {
