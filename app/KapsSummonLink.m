@@ -8,6 +8,7 @@
 #include <sys/select.h>
 #include <unistd.h>
 
+#include "meetings.h"
 #include "https.h"
 #include "mqtt_session.h"
 #include "summon.h"
@@ -121,7 +122,9 @@ static void on_heard(void *context, const kaps_mqtt_packet *packet) { [(KapsSumm
 
 - (void)run {
   NSAutoreleasePool *outer = [[NSAutoreleasePool alloc] init];
-  static const char *const topics[] = {KAPS_SUMMON_TOPIC, KAPS_CLEAR_TOPIC, KAPS_CONFIG_TOPIC, KAPS_AVATAR_TOPIC, KAPS_STATUS_TOPIC};
+  /* Everything Kaps hears from the broker comes over this one connection, meetings included. */
+  static const char *const topics[] = {KAPS_SUMMON_TOPIC, KAPS_CLEAR_TOPIC,  KAPS_CONFIG_TOPIC,
+                                       KAPS_AVATAR_TOPIC, KAPS_STATUS_TOPIC, KAPS_MEETINGS_TOPIC};
   kaps_mqtt_options options;
   memset(&options, 0, sizeof options);
   options.url = broker->url;

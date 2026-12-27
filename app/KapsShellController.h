@@ -3,7 +3,7 @@
 #include "nav.h"
 #include "slots.h"
 
-@class KapsCoreServices, KapsHomeView, KapsPower, KapsSystemController;
+@class KapsCoreServices, KapsHomeView, KapsMeetingView, KapsPower, KapsSystemController;
 
 /* The page shell: Home in the middle and one page on each swipe, following
  * the rules in lib/kaps/nav.c. */
@@ -18,6 +18,10 @@
   BOOL moving;
   UILabel *banner; /* over every page while the owner is summoned */
   BOOL bannerShown;
+  KapsMeetingView *meetingView; /* over every page while a meeting is on */
+  BOOL inMeeting;
+  BOOL running;
+  NSTimer *meetingTimer; /* fires when the next meeting starts or the block ends */
 }
 
 - (id)initWithPower:(KapsPower *)power services:(KapsCoreServices *)services;

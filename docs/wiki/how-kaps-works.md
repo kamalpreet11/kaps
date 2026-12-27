@@ -38,7 +38,7 @@ There are five:
 - **weather** keeps one city's weather from Open-Meteo: current conditions, the next 48 hours and 7 days, in that city's own time zone. It refreshes every 30 minutes while Kaps is open and keeps the last forecast for when there's no Wi-Fi. Settings → Weather chooses the city and the units.
 - **chat** holds the conversation with your agent and sends your messages to it, one turn at a time. The agent itself, and everything it remembers, is in n8n on your platform. The design is in [The chat with the agent](../architecture/agent-chat.md).
 - **summon** calls your phone when someone holds your picture on the iPod, through the platform's MQTT broker. The Kaps phone app answers. The design is in [Summon](../architecture/summon.md).
-- **glance** keeps the two world clock cities on the Glance page, and asks Open-Meteo how far each is from UTC, because the iPod's own time zone rules are from 2010.
+- **glance** keeps the two world clock cities on the Glance page, and asks Open-Meteo how far each is from UTC, because the iPod's own time zone rules are from 2010. It also keeps the list of meeting times the phone app sends, which the Glance page counts down to and the amber meeting screen follows.
 
 More services will join them the same way, such as one for MQTT. The design is in [Core services and the iPod's config](../architecture/core-services.md).
 
@@ -58,7 +58,7 @@ Network requests run one at a time in the background, so swipes and the clock ne
 | --- | --- | --- |
 | `/var/kaps/` | The app, the tweak and two command-line helpers, `kaps-fetch` and `kaps-notify` | `make install` from the Mac |
 | `/var/mobile/Library/Kaps/` | `kaps.conf` (servers to check, the agent's address and secret) and `mqtt/` (the iPod's client certificate and key) | You, over SSH. Never in the repository |
-| `/var/mobile/Library/Kaps/services/<id>/` | Each service's saved data: the weather city, units and last forecast, the last network check, the chat, your name and picture for Summon, the world clock cities | Kaps |
+| `/var/mobile/Library/Kaps/services/<id>/` | Each service's saved data: the weather city, units and last forecast, the last network check, the chat, your name and picture for Summon, the world clock cities and the meeting times | Kaps |
 
 Installing a new build replaces `/var/kaps/` and leaves `/var/mobile/Library/Kaps/` alone, so settings and certificates survive.
 

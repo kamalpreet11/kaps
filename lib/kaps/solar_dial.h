@@ -6,11 +6,9 @@
 
 #include <stddef.h>
 
-#define KAPS_DIAL_LABEL_GAP 6.0 /* degrees between sunrise or sunset and its label */
+#include "rgb.h"
 
-typedef struct {
-  unsigned char r, g, b;
-} kaps_rgb;
+#define KAPS_DIAL_LABEL_GAP 6.0 /* degrees between sunrise or sunset and its label */
 
 /* Where the city's wall clock stands at `utc`: 0 at midnight, 180 at noon. In [0, 360). */
 double kaps_dial_angle(long utc, long utc_offset);

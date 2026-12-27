@@ -14,7 +14,7 @@ covers:
 
 # Core services and the iPod's config
 
-Core services are system-level providers that wallpapers and apps read from, so no view goes to the network itself. `lib/kaps/services.c` lists them, and `KapsCoreServices` creates one instance of each at launch, gives it a state folder, and starts and stops them all together. Five exist: **network**, which checks the servers Kaps uses, **weather**, which keeps one city's forecast from Open-Meteo, **chat**, which holds the conversation with the agent, **summon**, which calls the owner's phone, and **glance**, which keeps the Glance page's world clock cities. What must never be in the repository, such as server addresses and certificate paths, comes from the iPod's own config file.
+Core services are system-level providers that wallpapers and apps read from, so no view goes to the network itself. `lib/kaps/services.c` lists them, and `KapsCoreServices` creates one instance of each at launch, gives it a state folder, and starts and stops them all together. Five exist: **network**, which checks the servers Kaps uses, **weather**, which keeps one city's forecast from Open-Meteo, **chat**, which holds the conversation with the agent, **summon**, which calls the owner's phone, and **glance**, which keeps the Glance page's world clock cities and the phone's meeting list. What must never be in the repository, such as server addresses and certificate paths, comes from the iPod's own config file.
 
 ```mermaid
 flowchart LR
@@ -47,7 +47,7 @@ flowchart LR
 | weather service | Fetches, keeps and refreshes one city's forecast; searches for cities | `app/KapsWeatherService.m` |
 | chat service | Sends messages to the agent and keeps the conversation ([The chat with the agent](agent-chat.md)) | `app/KapsChatService.m` |
 | summon service | Calls the owner's phone through the broker, and keeps the owner's name and picture ([Summon](summon.md)) | `app/KapsSummonService.m` |
-| glance service | Keeps two world clock cities and each one's UTC offset ([The Glance page](glance.md)) | `app/KapsGlanceService.m` |
+| glance service | Keeps two world clock cities and each one's UTC offset, and the meeting list the phone publishes ([The Glance page](glance.md)) | `app/KapsGlanceService.m` |
 | Open-Meteo | Builds the forecast, city search and zone request URLs and reads the replies into plain structs | `lib/kaps/openmeteo.c` |
 | Weather rules | When to refresh, when data is stale, unit conversion, age text, city time | `lib/kaps/weather.c` |
 | Weather codes | The WMO weather code's text ("Partly cloudy") | `lib/kaps/weather_codes.c` |
@@ -83,6 +83,7 @@ Everything lives on the iPod in `/var/mobile/Library/Kaps/`. Installs never touc
 | `services/chat/chat.json` | The conversation, the draft and what is waiting to go, mode 600 | The chat service |
 | `services/summon/` | The last summon and clear, the owner's name and picture | The summon service |
 | `services/glance/clocks.plist` | The two world clock cities, each with its last UTC offset | The glance service |
+| `services/glance/meetings.json` | The last meeting list from the phone: start and end times only | The glance service |
 | `services/weather/settings.plist` | The city and units | The weather service |
 | `services/weather/forecast.json` | The last good reply, parsed again at launch so the forecast is there offline | The weather service |
 | `services/weather/status.plist` | When it last fetched, and the last error | The weather service |

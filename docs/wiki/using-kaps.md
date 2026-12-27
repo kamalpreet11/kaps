@@ -3,6 +3,7 @@
 covers:
   - app/KapsGlanceView.*
   - app/KapsCityPicker.*
+  - app/KapsMeetingView.*
   - app/KapsSystemController.*
   - app/KapsSettingsController.*
   - app/KapsNetworkController.*
@@ -37,11 +38,19 @@ While the owner is summoned, an orange banner says so at the top of every page.
 
 Swipe left from Home. Swipe right or press Home to go back.
 
-The top tile has your picture and name, as set in the Kaps phone app, with today's date.
+The top tile has your picture and name, as set in the Kaps phone app, with today's date. Once the phone app sends your meetings ([Summoning the owner](summoning.md#meetings-on-the-ipod)), the date gives way, whenever a meeting is within the next 24 hours, to a badge that counts down to it, such as "Next meeting in 2h 42m", with its start time under it. The tile is dark while the meeting is more than an hour away, warms toward amber inside the hour, is amber at 15 minutes and red for the last 5.
 
 The dial in the middle is your weather city's day. Midnight is at the top and noon at the bottom, and the ring is coloured like the sky: dark at night, orange at sunrise and sunset, blue in daylight. The red hand and the small time beside it show where the day is now. "SUNRISE" and "SUNSET" with their times are written along the lit part of the ring. The moon in the middle is shaded for tonight's phase, and the phase's name and how much of the moon is lit are written along the top. The dial's times are always in 24 hour style. It needs a weather city: choose one in Settings → Weather.
 
 The two tiles at the bottom are world clocks. Tap one, type a city, tap Search and tap a match. The tile then shows that city's time, whether it is today, tomorrow or yesterday there, and how far it is from the iPod's time. Tap a clock again to change its city. The clocks follow the iPod's 24-Hour Time setting, and they keep working without Wi-Fi.
+
+## During a meeting
+
+When a meeting starts, the whole screen turns amber on every page: the time, "In Meeting", and "Back at" with the time the meeting ends. Meetings that run into each other count as one. Swipes and the Home button do nothing until it ends, and then Kaps is back on the page it was on.
+
+Your picture stays at the bottom with "Press and hold to summon" and your name, so someone can still call you. To end the amber screen early, turn off **Meetings on the iPod** in the phone app.
+
+Kaps only runs while the iPod is awake, so an iPod that was asleep shows the amber screen as soon as it wakes.
 
 ## The System page
 
@@ -76,6 +85,7 @@ While Dim in the dark is on and the sensor works, the brightness slider in iOS S
 - **Light sensor says "Not available" or "Waiting".** Kaps has no reading to use, so it dims to Lowest between 22:00 and 07:00 and uses the iOS brightness setting the rest of the day.
 - **A world clock says "Finding its time…".** It needs Wi-Fi once, to learn the city's time zone. It tries again by itself every 5 minutes.
 - **The dial says "Set a city in Settings → Weather".** No weather city is chosen yet.
+- **The badge says "not updated".** The phone hasn't sent the meetings for an hour. Open the Kaps app on the phone and check it is connected.
 - **Weather says the last update failed.** The reason is under it in plain words. With no Wi-Fi the last forecast stays until the next update works; tap Refresh now to try again.
 - **Network says the clock is wrong.** Certificates can only be checked against the right date. Set it in iOS Settings → General → Date & Time.
 - **Network says the server wants a client certificate.** The certificate files named in the config are missing or not set. See [Connecting Kaps to the platform](connecting-to-the-platform.md).

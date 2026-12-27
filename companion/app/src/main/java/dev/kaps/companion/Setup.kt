@@ -30,7 +30,7 @@ class Setup private constructor(val url: URI, val user: String, val password: St
     }
 }
 
-/** What stays on the phone, encrypted: the setup file, and which summon rang last. Never logged. */
+/** What stays on the phone, encrypted: the setup file, which summon rang last, and the meetings switch. Never logged. */
 class Store(context: Context) {
     private val prefs = EncryptedSharedPreferences.create(
         context, "kaps", MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
@@ -43,4 +43,21 @@ class Store(context: Context) {
     var rang: String?
         get() = prefs.getString("rang", null)
         set(id) = prefs.edit().putString("rang", id).apply()
+
+    /** "Meetings on the iPod". Off until the owner turns it on. */
+    var meetings: Boolean
+        get() = prefs.getBoolean("meetings", false)
+        set(on) = prefs.edit().putBoolean("meetings", on).apply()
+
+    /** The calendars whose meetings count, or null for every calendar on the phone, one added later too. */
+    var chosen: Set<Long>?
+        get() = prefs.getStringSet("meetings.calendars", null)?.mapNotNull { it.toLongOrNull() }?.toSet()
+        set(ids) = prefs.edit().apply {
+            if (ids == null) remove("meetings.calendars") else putStringSet("meetings.calendars", ids.map { it.toString() }.toSet())
+        }.apply()
+
+    /** Whether the broker may still hold a list, so turning meetings off can take it away later. */
+    var meetingsSent: Boolean
+        get() = prefs.getBoolean("meetings.sent", false)
+        set(sent) = prefs.edit().putBoolean("meetings.sent", sent).apply()
 }

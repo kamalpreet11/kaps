@@ -19,11 +19,15 @@ int main(void) {
   expect_str("the title at rest", text, "Summon Sam");
   kaps_summon_detail(&s, text, sizeof text);
   expect_str("the line at rest", text, "Press and hold");
+  kaps_summon_meeting_line(&s, "Sam", text, sizeof text);
+  expect_str("the meeting screen's line at rest names the owner", text, "Press and hold to summon Sam");
 
   expect_int("a hold starts a summon", kaps_summon_begin(&s, A), 1);
   expect_int("it is on its way", kaps_summon_state_of(&s), KAPS_SUMMON_SENDING);
   kaps_summon_title(&s, "Sam", text, sizeof text);
   expect_str("the title says so", text, "Calling Sam");
+  kaps_summon_meeting_line(&s, "Sam", text, sizeof text);
+  expect_str("the meeting screen says it is calling", text, "Calling Sam");
   expect_int("a second hold does nothing", kaps_summon_begin(&s, B), 0);
   kaps_summon_confirmed(&s, B);
   expect_int("another id confirms nothing", kaps_summon_state_of(&s), KAPS_SUMMON_SENDING);
@@ -31,6 +35,8 @@ int main(void) {
   expect_int("the broker has it", kaps_summon_state_of(&s), KAPS_SUMMON_ACTIVE);
   kaps_summon_title(&s, "Sam", text, sizeof text);
   expect_str("the title and banner", text, "Sam has been summoned");
+  kaps_summon_meeting_line(&s, "Sam", text, sizeof text);
+  expect_str("the meeting screen says the owner was summoned", text, "Sam has been summoned");
   expect_int("a hold while summoned does nothing", kaps_summon_begin(&s, B), 0);
 
   kaps_summon_heard_clear(&s, B);
@@ -47,6 +53,8 @@ int main(void) {
   expect_str("the title says who", text, "Couldn't reach Sam");
   kaps_summon_detail(&s, text, sizeof text);
   expect_str("the line says what to do", text, "Try again.");
+  kaps_summon_meeting_line(&s, "Sam", text, sizeof text);
+  expect_str("the meeting screen says it failed, in one line", text, "Couldn't reach Sam. Try again.");
   kaps_summon_confirmed(&s, B);
   expect_int("a confirmation after that is ignored", kaps_summon_state_of(&s), KAPS_SUMMON_FAILED);
   kaps_summon_heard(&s, B);

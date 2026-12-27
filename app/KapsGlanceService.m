@@ -1,9 +1,13 @@
 #import "KapsGlanceService.h"
 
 #import "KapsHTTPS.h"
+#import "KapsSummonService.h"
 #import "KapsWeatherService.h"
 
 #include <time.h>
+#ifdef KAPS_DEV
+#include <notify.h>
+#endif
 
 #include "openmeteo.h"
 #include "world_clock.h"
@@ -23,6 +27,41 @@ static NSString *const Fetched = @"fetched";
 
 @implementation KapsGlanceService
 
+- (const kaps_meetings *)meetings {
+  return &meetings;
+}
+
+/* Takes a list as the phone sent it. One that can't be read changes nothing. */
+- (void)takeMeetings:(NSData *)payload save:(BOOL)save {
+  if (!kaps_meetings_read([payload bytes], [payload length], &meetings)) return;
+  if (save) [payload writeToFile:meetingsFile atomically:YES];
+  [self changed];
+}
+
+- (void)brokerSaid:(NSNotification *)note {
+  if (![[[note userInfo] objectForKey:KapsBrokerMessageTopic] isEqualToString:@KAPS_MEETINGS_TOPIC]) return;
+  [self takeMeetings:[[note userInfo] objectForKey:KapsBrokerMessagePayload] save:YES];
+}
+
+#ifdef KAPS_DEV
+/* Developer builds: `kaps-notify dev.kaps.meeting <minutes>` stands in for the
+ * phone with one half-hour meeting that many minutes away. 0 is a meeting that
+ * is on for two more minutes, and 9999 is an empty list. Nothing is saved. */
+- (void)listenForDeveloper {
+  int token;
+  notify_register_dispatch("dev.kaps.meeting", &token, dispatch_get_main_queue(), ^(int t) {
+    uint64_t minutes = 0;
+    notify_get_state(t, &minutes);
+    long now = (long)time(NULL);
+    long start = minutes == 0 ? now - 60 : now + (long)minutes * 60;
+    long end = minutes == 0 ? now + 120 : start + 1800;
+    NSString *list = minutes == 9999 ? [NSString stringWithFormat:@"{\"v\":1,\"updated\":%ld,\"events\":[]}", now]
+                                     : [NSString stringWithFormat:@"{\"v\":1,\"updated\":%ld,\"events\":[{\"start\":%ld,\"end\":%ld}]}", now, start, end];
+    [self takeMeetings:[list dataUsingEncoding:NSUTF8StringEncoding] save:NO];
+  });
+}
+#endif
+
 - (id)initWithServices:(KapsCoreServices *)services stateDirectory:(NSString *)directory {
   if ((self = [super init])) {
     file = [[directory stringByAppendingPathComponent:@"clocks.plist"] retain];
@@ -36,12 +75,21 @@ static NSString *const Fetched = @"fetched";
                     [[clock objectForKey:KapsWeatherPlaceLongitude] isKindOfClass:[NSNumber class]];
       [clocks addObject:usable ? clock : [NSDictionary dictionary]];
     }
+    meetingsFile = [[directory stringByAppendingPathComponent:@"meetings.json"] retain];
+    NSData *last = [NSData dataWithContentsOfFile:meetingsFile];
+    if (last) kaps_meetings_read([last bytes], [last length], &meetings);
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(brokerSaid:) name:KapsBrokerMessageNotification object:nil];
+#ifdef KAPS_DEV
+    [self listenForDeveloper];
+#endif
   }
   return self;
 }
 
 - (void)dealloc {
+  [[NSNotificationCenter defaultCenter] removeObserver:self];
   [timer invalidate];
+  [meetingsFile release];
   [file release];
   [clocks release];
   [super dealloc];

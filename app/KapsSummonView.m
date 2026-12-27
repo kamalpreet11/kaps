@@ -2,12 +2,15 @@
 
 #import "KapsSummonService.h"
 
-#define CIRCLE 220 /* the picture; the ring runs just outside it */
+#define PAGE_CIRCLE 220
+#define PAGE_TOP 76
+#define MEETING_CIRCLE 116
+#define MEETING_TOP 10
 #define RING_WIDTH 6
 #define RING_GAP 6
-#define TOP 76
 
 static UIColor *amber(void) { return [UIColor colorWithRed:1 green:0.584f blue:0 alpha:1]; }
+static UIColor *ink(void) { return [UIColor colorWithRed:0.255f green:0.141f blue:0.008f alpha:1]; }
 
 @interface KapsSummonView ()
 - (void)refresh;
@@ -29,9 +32,9 @@ static UIColor *amber(void) { return [UIColor colorWithRed:1 green:0.584f blue:0
 }
 
 - (CAShapeLayer *)ringWithColour:(UIColor *)colour {
-  CGFloat side = CIRCLE + 2 * RING_GAP + RING_WIDTH;
+  CGFloat side = circle + 2 * RING_GAP + RING_WIDTH;
   CAShapeLayer *layer = [CAShapeLayer layer];
-  layer.frame = CGRectMake((CIRCLE - side) / 2, (CIRCLE - side) / 2, side, side);
+  layer.frame = CGRectMake((circle - side) / 2, (circle - side) / 2, side, side);
   layer.path = [UIBezierPath bezierPathWithArcCenter:CGPointMake(side / 2, side / 2) radius:side / 2 startAngle:(CGFloat)-M_PI_2
                                             endAngle:(CGFloat)(1.5 * M_PI) clockwise:YES].CGPath;
   layer.fillColor = NULL;
@@ -42,36 +45,44 @@ static UIColor *amber(void) { return [UIColor colorWithRed:1 green:0.584f blue:0
 }
 
 - (id)initWithFrame:(CGRect)frame service:(KapsSummonService *)aService {
+  return [self initWithFrame:frame service:aService onMeetingScreen:NO];
+}
+
+- (id)initWithFrame:(CGRect)frame service:(KapsSummonService *)aService onMeetingScreen:(BOOL)meeting {
   if ((self = [super initWithFrame:frame])) {
     service = [aService retain];
-    self.backgroundColor = [UIColor colorWithWhite:0.08f alpha:1];
+    onMeetingScreen = meeting;
+    circle = meeting ? MEETING_CIRCLE : PAGE_CIRCLE;
+    CGFloat top = meeting ? MEETING_TOP : PAGE_TOP;
+    self.backgroundColor = meeting ? [UIColor clearColor] : [UIColor colorWithWhite:0.08f alpha:1];
 
-    button = [[UIControl alloc] initWithFrame:CGRectMake((frame.size.width - CIRCLE) / 2, TOP, CIRCLE, CIRCLE)];
-    CGRect circle = CGRectMake(0, 0, CIRCLE, CIRCLE);
-    initialLabel = [[UILabel alloc] initWithFrame:circle];
-    initialLabel.font = [UIFont boldSystemFontOfSize:96];
+    button = [[UIControl alloc] initWithFrame:CGRectMake((frame.size.width - circle) / 2, top, circle, circle)];
+    CGRect disc = CGRectMake(0, 0, circle, circle);
+    initialLabel = [[UILabel alloc] initWithFrame:disc];
+    initialLabel.font = [UIFont boldSystemFontOfSize:meeting ? 52 : 96];
     initialLabel.textAlignment = UITextAlignmentCenter;
     initialLabel.textColor = [UIColor colorWithRed:0.9f green:0.945f blue:0.984f alpha:1];
     initialLabel.backgroundColor = [UIColor colorWithRed:0.149f green:0.255f blue:0.373f alpha:1];
-    pictureView = [[UIImageView alloc] initWithFrame:circle];
+    pictureView = [[UIImageView alloc] initWithFrame:disc];
     pictureView.contentMode = UIViewContentModeScaleAspectFill;
     for (UIView *view in [NSArray arrayWithObjects:initialLabel, pictureView, nil]) {
-      view.layer.cornerRadius = CIRCLE / 2;
+      view.layer.cornerRadius = circle / 2;
       view.layer.masksToBounds = YES;
       view.userInteractionEnabled = NO;
       [button addSubview:view];
     }
-    [self ringWithColour:[UIColor colorWithWhite:0.25f alpha:1]];
-    ring = [[self ringWithColour:amber()] retain];
+    [self ringWithColour:meeting ? [ink() colorWithAlphaComponent:0.25f] : [UIColor colorWithWhite:0.25f alpha:1]];
+    ring = [[self ringWithColour:meeting ? ink() : amber()] retain];
     [button addTarget:self action:@selector(pressed) forControlEvents:UIControlEventTouchDown];
     [button addTarget:self action:@selector(letGo)
         forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside | UIControlEventTouchCancel | UIControlEventTouchDragExit];
     button.isAccessibilityElement = YES;
     [self addSubview:button];
 
-    titleLabel = [[self labelAt:TOP + CIRCLE + 36 height:30 font:[UIFont boldSystemFontOfSize:24]] retain];
-    detailLabel = [[self labelAt:TOP + CIRCLE + 70 height:24 font:[UIFont systemFontOfSize:16]] retain];
-    detailLabel.textColor = [UIColor colorWithWhite:0.7f alpha:1];
+    titleLabel = [[self labelAt:top + circle + 36 height:30 font:[UIFont boldSystemFontOfSize:24]] retain];
+    titleLabel.hidden = meeting;
+    detailLabel = [[self labelAt:top + circle + (meeting ? 20 : 70) height:24 font:[UIFont systemFontOfSize:meeting ? 15 : 16]] retain];
+    detailLabel.textColor = meeting ? ink() : [UIColor colorWithWhite:0.7f alpha:1];
 
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(refresh) name:KapsServiceDidChangeNotification object:service];
     [self refresh];
@@ -105,7 +116,10 @@ static UIColor *amber(void) { return [UIColor colorWithRed:1 green:0.584f blue:0
   initialLabel.text = service.initial;
   if (service.configured || state == KAPS_SUMMON_ACTIVE) {
     titleLabel.text = service.title;
-    detailLabel.text = service.detail;
+    detailLabel.text = onMeetingScreen ? service.meetingLine : service.detail;
+  } else if (onMeetingScreen) {
+    titleLabel.text = @"Summon isn't set up";
+    detailLabel.text = titleLabel.text;
   } else {
     titleLabel.text = @"Summon isn't set up";
     detailLabel.text = @"Add the mqtt lines to kaps.conf.";

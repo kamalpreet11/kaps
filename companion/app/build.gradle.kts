@@ -17,6 +17,11 @@ android {
 
     buildFeatures { compose = true }
 
+    // Install for the phone's own user only. Without this adb installs for every
+    // user, and a phone with a work profile, Secure Folder or dual apps shows the
+    // app twice.
+    installation { installOptions += listOf("--user", "current") }
+
     packaging {
         resources {
             excludes += setOf(

@@ -6,6 +6,12 @@
 
 @class KapsSummonLink;
 
+/* Posted on the main thread for a broker message that isn't Summon's own, so
+ * another service can take it. The object is the summon service. */
+extern NSString *const KapsBrokerMessageNotification;
+extern NSString *const KapsBrokerMessageTopic;   /* NSString */
+extern NSString *const KapsBrokerMessagePayload; /* NSData */
+
 /* The summon core service: keeps the connection to the broker while Kaps is in
  * front, and what the phone set: the owner's name and picture. The rule is in
  * lib/kaps/summon.c. Views read it and listen for KapsServiceDidChangeNotification. */
@@ -26,6 +32,7 @@
 @property (nonatomic, readonly) NSString *initial;
 @property (nonatomic, readonly) NSString *title;
 @property (nonatomic, readonly) NSString *detail;
+@property (nonatomic, readonly) NSString *meetingLine; /* the one line under the picture on the meeting screen */
 
 /* Calls the owner. Does nothing while a summon is active or on its way. */
 - (void)summonOwner;

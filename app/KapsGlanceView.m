@@ -15,6 +15,7 @@
 #endif
 
 #include "clock.h"
+#include "meetings.h"
 #include "world_clock.h"
 
 #define MARGIN 8
@@ -23,8 +24,10 @@
 #define OWNER_TILE 100
 #define OWNER_TILE_COMPACT 84 /* under the summon banner the page is 32 points shorter */
 #define COMPACT_BELOW 470
+#define BADGE_PAD 8 /* the badge's pill, either side of its words */
 
 static UIColor *tile_colour(void) { return [UIColor colorWithRed:0.09f green:0.102f blue:0.133f alpha:1]; }
+static UIColor *colour(kaps_rgb c) { return [UIColor colorWithRed:c.r / 255.0f green:c.g / 255.0f blue:c.b / 255.0f alpha:1]; }
 static UIColor *quiet(void) { return [UIColor colorWithRed:0.604f green:0.627f blue:0.678f alpha:1]; }
 
 @interface KapsGlanceView ()
@@ -62,6 +65,10 @@ static UIColor *quiet(void) { return [UIColor colorWithRed:0.604f green:0.627f b
     ownerTile = [[UIView alloc] initWithFrame:CGRectZero];
     ownerTile.backgroundColor = tile_colour();
     [self roundTile:ownerTile];
+    ownerGradient = [[CAGradientLayer layer] retain];
+    ownerGradient.startPoint = CGPointMake(0, 0.5f);
+    ownerGradient.endPoint = CGPointMake(1, 0.5f);
+    [ownerTile.layer insertSublayer:ownerGradient atIndex:0];
     initialLabel = [self labelIn:ownerTile font:[UIFont boldSystemFontOfSize:34] colour:[UIColor colorWithRed:0.9f green:0.945f blue:0.984f alpha:1]];
     initialLabel.textAlignment = UITextAlignmentCenter;
     initialLabel.backgroundColor = [UIColor colorWithRed:0.149f green:0.255f blue:0.373f alpha:1];
@@ -75,6 +82,10 @@ static UIColor *quiet(void) { return [UIColor colorWithRed:0.604f green:0.627f b
     }
     nameLabel = [self labelIn:ownerTile font:[UIFont boldSystemFontOfSize:20] colour:[UIColor whiteColor]];
     dateLabel = [self labelIn:ownerTile font:[UIFont systemFontOfSize:14] colour:quiet()];
+    badgeLabel = [self labelIn:ownerTile font:[UIFont boldSystemFontOfSize:13] colour:[UIColor blackColor]];
+    badgeLabel.textAlignment = UITextAlignmentCenter;
+    badgeLabel.layer.cornerRadius = 11;
+    badgeLabel.layer.masksToBounds = YES;
 
     dialTile = [[UIView alloc] initWithFrame:CGRectZero];
     dialTile.backgroundColor = [UIColor blackColor];
@@ -143,6 +154,8 @@ static UIColor *quiet(void) { return [UIColor colorWithRed:0.604f green:0.627f b
   [initialLabel release];
   [nameLabel release];
   [dateLabel release];
+  [badgeLabel release];
+  [ownerGradient release];
   [dialTile release];
   [dial release];
   [dialMessage release];
@@ -172,10 +185,20 @@ static UIColor *quiet(void) { return [UIColor colorWithRed:0.604f green:0.627f b
   initialLabel.frame = picture;
   pictureView.layer.cornerRadius = circle / 2;
   initialLabel.layer.cornerRadius = circle / 2;
-  CGFloat textLeft = 14 + circle + 14;
-  CGFloat textTop = roundf((ownerHeight - 46) / 2);
-  nameLabel.frame = CGRectMake(textLeft, textTop, width - textLeft - 12, 26);
-  dateLabel.frame = CGRectMake(textLeft, textTop + 26, width - textLeft - 12, 20);
+  [CATransaction begin];
+  [CATransaction setDisableActions:YES];
+  ownerGradient.frame = ownerTile.bounds;
+  [CATransaction commit];
+  CGFloat textLeft = 14 + circle + 18;
+  CGFloat textWidth = width - textLeft - 12;
+  /* Two lines, or three when the badge sits between the name and the line under it. */
+  CGFloat textTop = roundf((ownerHeight - (hasBadge ? 72 : 46)) / 2);
+  nameLabel.frame = CGRectMake(textLeft, textTop, textWidth, 26);
+  /* The pill reaches BADGE_PAD past the text on each side, so its words start
+   * on the same line down the tile as the name above and the time below. */
+  CGFloat badgeWidth = MIN([badgeLabel.text sizeWithFont:badgeLabel.font].width, textWidth - BADGE_PAD) + 2 * BADGE_PAD;
+  badgeLabel.frame = CGRectMake(textLeft - BADGE_PAD, textTop + 28, badgeWidth, 22);
+  dateLabel.frame = CGRectMake(textLeft, textTop + (hasBadge ? 52 : 26), textWidth, 20);
 
   dialTile.frame = CGRectMake(MARGIN, MARGIN + ownerHeight + MARGIN, width, DIAL_TILE);
   dial.frame = CGRectMake(roundf((width - DIAL) / 2), (DIAL_TILE - DIAL) / 2, DIAL, DIAL);
@@ -202,12 +225,41 @@ static UIColor *quiet(void) { return [UIColor colorWithRed:0.604f green:0.627f b
   pictureView.hidden = summon.picture == nil;
   initialLabel.text = summon.initial;
   nameLabel.text = summon.owner;
-  time_t t = time(NULL);
-  struct tm local;
-  localtime_r(&t, &local);
+
+  /* With a meeting ahead: the badge and its start time. Without: today's date. */
+  long now = (long)time(NULL);
+  const kaps_meetings *meetings = glance.meetings;
+  const kaps_meeting *next = kaps_meetings_next(meetings, now);
   char text[64];
-  kaps_clock_date_text(&local, text, sizeof text);
-  dateLabel.text = [NSString stringWithUTF8String:text];
+  hasBadge = next != NULL;
+  badgeLabel.hidden = !hasBadge;
+  if (next) {
+    kaps_meetings_countdown(next->start - now, text, sizeof text);
+    badgeLabel.text = [NSString stringWithFormat:@"Next meeting in %s", text];
+    kaps_meetings_at_text(next->start, now, (long)[[NSTimeZone localTimeZone] secondsFromGMT], KapsUses24HourClock(), text, sizeof text);
+    dateLabel.text = kaps_meetings_stale(meetings, now) ? [NSString stringWithFormat:@"%s · not updated", text]
+                                                         : [NSString stringWithUTF8String:text];
+  } else {
+    time_t t = (time_t)now;
+    struct tm local;
+    localtime_r(&t, &local);
+    kaps_clock_date_text(&local, text, sizeof text);
+    dateLabel.text = [NSString stringWithUTF8String:text];
+  }
+
+  /* The tile's colours for the time left (lib/kaps/meetings.c). */
+  kaps_tile_look look;
+  kaps_meetings_tile_look(next ? next->start - now : -1, &look);
+  [CATransaction begin];
+  [CATransaction setDisableActions:YES];
+  ownerGradient.colors = [NSArray arrayWithObjects:(id)colour(look.left).CGColor, (id)colour(look.right).CGColor, nil];
+  [CATransaction commit];
+  nameLabel.textColor = colour(look.text);
+  dateLabel.textColor = colour(look.quiet);
+  badgeLabel.backgroundColor = colour(look.badge);
+  badgeLabel.textColor = colour(look.badge_text);
+  pictureView.layer.borderColor = initialLabel.layer.borderColor = colour(look.ring).CGColor;
+  [self setNeedsLayout];
 }
 
 - (void)refreshDial {
