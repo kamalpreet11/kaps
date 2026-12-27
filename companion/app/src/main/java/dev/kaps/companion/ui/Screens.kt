@@ -26,16 +26,19 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -62,12 +65,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kaps.companion.Ipod
 import dev.kaps.companion.KapsApp
 import dev.kaps.companion.Link
+import dev.kaps.companion.Meetings
 import dev.kaps.companion.Payloads
+import dev.kaps.companion.PhoneCalendar
 import dev.kaps.companion.Pictures
 import dev.kaps.companion.Setup
 import dev.kaps.companion.Summon
@@ -77,7 +83,9 @@ import dev.kaps.companion.keepCovered
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.ZoneId
 import java.util.Date
+import java.util.Locale
 
 enum class Screen { DEVICES, IPOD, SETTINGS }
 
@@ -226,9 +234,111 @@ private fun IpodScreen(ipod: Ipod, link: Link, app: KapsApp, back: () -> Unit) {
             scope.launch { if (app.send(Topics.CONFIG, Payloads.config(clean!!), "Couldn't save the name")) app.messages.tryEmit("Name saved") }
         })
     }
+
+    MeetingsCard(app)
 }
 
-/** Move and zoom the picture inside the iPod's circle. */
+/** The switch for meetings, and under it which calendars count, the next meeting and when the iPod was last told. */
+@Composable
+private fun MeetingsCard(app: KapsApp) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val on by app.meetingsOn.collectAsStateWithLifecycle()
+    val upcoming by app.upcoming.collectAsStateWithLifecycle()
+    val sentAt by app.meetingsSentAt.collectAsStateWithLifecycle()
+    var refused by remember { mutableStateOf(false) }
+    var calendars by remember { mutableStateOf<List<PhoneCalendar>?>(null) }
+    var chosen by remember { mutableStateOf(app.store.chosen) }
+    var picking by remember { mutableStateOf(false) }
+    val clock = { at: Long -> DateFormat.getTimeFormat(context).format(Date(at)) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        refused = !granted
+        if (granted) app.setMeetings(true)
+    }
+    LifecycleResumeEffect(on) {
+        if (on) scope.launch {
+            calendars = withContext(Dispatchers.IO) { app.calendars.list() }
+            app.sendMeetings()
+        }
+        onPauseOrDispose { }
+    }
+    Card {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Meetings on the iPod", style = Type.name, color = Ink.Text)
+                Text("Sends only when your meetings start and end.", style = Type.small, color = Ink.Muted)
+            }
+            Switch(on, { want ->
+                when {
+                    !want -> app.setMeetings(false)
+                    app.calendars.allowed -> app.setMeetings(true)
+                    else -> ask.launch(Manifest.permission.READ_CALENDAR)
+                }
+            })
+        }
+        if (!on && refused) Text("Kaps needs calendar access for this. Allow it in the phone's settings.", style = Type.small, color = Ink.Amber)
+        if (on) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Calendars", style = Type.small, color = Ink.Muted)
+                    Text(calendars?.let { Meetings.chosenLine(chosen, it) } ?: "", style = Type.body, color = Ink.Text)
+                }
+                TextButton({ picking = true }, enabled = calendars != null) { Text("Choose", style = Type.body, color = Ink.Cyan) }
+            }
+            upcoming?.let { events ->
+                val line = Meetings.nextLine(events, System.currentTimeMillis() / 1000, ZoneId.systemDefault(), Locale.getDefault()) { clock(it * 1000) }
+                Text(line, style = Type.meta, color = if (events.isEmpty()) Ink.Muted else Ink.Cyan)
+            }
+            Text(sentAt?.let { "Sent to the iPod at ${clock(it)}" } ?: "Not sent to the iPod yet", style = Type.meta, color = Ink.Muted)
+        }
+    }
+    if (picking) CalendarPicker(calendars.orEmpty(), chosen, cancel = { picking = false }) { picked ->
+        chosen = picked
+        app.setCalendars(picked)
+        picking = false
+    }
+}
+
+/**
+ * Which calendars count, by account. Any number can be ticked; All and None
+ * set the lot, which helps with a long list. Nothing changes until Done.
+ */
+@Composable
+private fun CalendarPicker(calendars: List<PhoneCalendar>, chosen: Set<Long>?, cancel: () -> Unit, done: (Set<Long>?) -> Unit) {
+    val all = remember(calendars) { calendars.map { it.id }.toSet() }
+    var ticked by remember { mutableStateOf(chosen?.intersect(all) ?: all) }
+    Dialog(onDismissRequest = cancel) {
+        Column(
+            Modifier.fillMaxWidth().clip(CardShape).background(Ink.Raised).border(1.dp, Ink.Hairline, CardShape).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text("Calendars for the iPod", style = Type.name, color = Ink.Text)
+            Text("Tick each calendar whose meetings should count. ${ticked.size} of ${all.size} ticked.", style = Type.small, color = Ink.Muted)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton({ ticked = all }) { Text("All", style = Type.body, color = Ink.Cyan) }
+                TextButton({ ticked = emptySet() }) { Text("None", style = Type.body, color = Ink.Cyan) }
+            }
+            Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                if (calendars.isEmpty()) Text("There are no calendars on this phone.", style = Type.small, color = Ink.Muted)
+                calendars.groupBy { it.account }.forEach { (account, theirs) ->
+                    if (account.isNotEmpty()) Text(account, Modifier.padding(top = 10.dp, bottom = 2.dp), style = Type.meta, color = Ink.Muted)
+                    theirs.forEach { calendar ->
+                        val tick = { want: Boolean -> ticked = if (want) ticked + calendar.id else ticked - calendar.id }
+                        Row(Modifier.fillMaxWidth().clickable { tick(calendar.id !in ticked) }, verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(calendar.id in ticked, tick)
+                            Text(calendar.name.ifEmpty { "Calendar" }, style = Type.body, color = Ink.Text)
+                        }
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(cancel) { Text("Cancel", style = Type.body, color = Ink.Muted) }
+                TextButton({ done(Meetings.choice(ticked, all)) }) { Text("Done", style = Type.body, color = Ink.Cyan) }
+            }
+        }
+    }
+}
+
 @Composable
 private fun Framing(picture: Bitmap, busy: Boolean, cancel: () -> Unit, send: (box: Float, scale: Float, x: Float, y: Float) -> Unit) {
     val side = 260.dp

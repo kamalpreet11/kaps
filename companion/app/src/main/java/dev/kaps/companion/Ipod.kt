@@ -2,7 +2,7 @@ package dev.kaps.companion
 
 import org.json.JSONObject
 
-/** The topics Summon uses. The iPod's side is lib/kaps/summon.h; the design is docs/architecture/summon.md. */
+/** The topics the iPod uses. Its side is lib/kaps/summon.h and lib/kaps/meetings.h; the design is docs/architecture/summon.md. */
 object Topics {
     const val ALL = "kaps/ipod/#"
     const val SUMMON = "kaps/ipod/summon"
@@ -10,11 +10,16 @@ object Topics {
     const val CONFIG = "kaps/ipod/config"
     const val AVATAR = "kaps/ipod/avatar"
     const val STATUS = "kaps/ipod/status"
+    const val MEETINGS = "kaps/ipod/meetings"
 }
 
 object Payloads {
     fun clear(id: String): ByteArray = JSONObject().put("id", id).toString().toByteArray()
     fun config(owner: String): ByteArray = JSONObject().put("owner", owner).toString().toByteArray()
+
+    /** Only when meetings start and end: no titles, people or places leave the phone. Written out by hand to keep the order. */
+    fun meetings(updated: Long, events: List<Meeting>): ByteArray =
+        """{"v":1,"updated":$updated,"events":[${events.joinToString(",") { """{"start":${it.start},"end":${it.end}}""" }}]}""".toByteArray()
 }
 
 /** One call from the iPod. [at] is the iPod's clock, in Unix seconds. */

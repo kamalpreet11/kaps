@@ -8,6 +8,10 @@
 
 #define UNNAMED @"Kaps's owner" /* until the phone sends a name */
 
+NSString *const KapsBrokerMessageNotification = @"KapsBrokerMessage";
+NSString *const KapsBrokerMessageTopic = @"topic";
+NSString *const KapsBrokerMessagePayload = @"payload";
+
 /* Read each time, so a change to kaps.conf counts from the next unlock. */
 static BOOL read_broker(kaps_broker *broker) {
   NSData *text = [NSData dataWithContentsOfFile:@KAPS_CONFIG_DIR "/" KAPS_CONFIG_FILE];
@@ -99,6 +103,12 @@ static NSString *new_id(void) {
   return [NSString stringWithUTF8String:text];
 }
 
+- (NSString *)meetingLine {
+  char text[256];
+  kaps_summon_meeting_line(&summon, [owner UTF8String], text, sizeof text);
+  return [NSString stringWithUTF8String:text];
+}
+
 - (NSString *)initial {
   char text[8];
   kaps_summon_initial([owner UTF8String], text);
@@ -169,6 +179,11 @@ static NSString *new_id(void) {
     else [[NSFileManager defaultManager] removeItemAtPath:pictureFile error:NULL];
     [picture release];
     picture = [next retain];
+  } else {
+    /* Not Summon's: the connection is shared, so hand it on. */
+    NSDictionary *message = [NSDictionary dictionaryWithObjectsAndKeys:topic, KapsBrokerMessageTopic, payload, KapsBrokerMessagePayload, nil];
+    [[NSNotificationCenter defaultCenter] postNotificationName:KapsBrokerMessageNotification object:self userInfo:message];
+    return;
   }
   [self settle];
 }

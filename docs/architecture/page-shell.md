@@ -36,6 +36,7 @@ flowchart TB
 | Input | The chat with the agent | `app/KapsChatView.m` ([The chat with the agent](agent-chat.md)) |
 | Placeholders | A title and one line of text, for a slot with no app | `app/KapsPlaceholderView.m` |
 | Banner | Says the owner has been summoned, over every page | `app/KapsShellController.m` ([Summon](summon.md)) |
+| Meeting screen | Covers every page while a meeting is on, and holds the pages still | `app/KapsShellController.m`, `app/KapsMeetingView.m` ([The Glance page](glance.md)) |
 | Wallpapers | The registry, the view class for each id, the saved choice and the System → Wallpapers screen | `lib/kaps/wallpapers.c`, `app/KapsWallpapers.m` |
 
 | Swipe from Home | Page | Slides in from |
@@ -56,6 +57,10 @@ Each slot holds an app id. The left one starts as `summon` and the right one as 
 ### The banner
 
 While a summon is active, an orange banner 32 points high lies across the top of the screen, above every page. Home and Summon have room for it. System, Chat and the right slot start below it, so their title bars and swipes stay in reach, and Glance lays its tiles out again in the shorter space. When it comes or goes with one of those open, the page moves with it. It is drawn upright, also when City has turned to landscape.
+
+### The meeting screen
+
+While a meeting is on, the shell lays `KapsMeetingView` over whatever page is showing, under the banner. Swipes and the Home button do nothing until it goes, and a keyboard that was up is put away. The shell asks the meeting rules whether one is on when the meeting list changes, when Kaps comes to the front, and at the moment the next meeting starts or the block ends, for which it sets one timer. When the block ends the screen fades out and the page underneath is where it was.
 
 ### Home
 

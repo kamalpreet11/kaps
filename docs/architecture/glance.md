@@ -5,20 +5,27 @@ covers:
   - app/KapsGlanceService.*
   - app/KapsSolarDialView.*
   - app/KapsCityPicker.*
+  - app/KapsMeetingView.*
   - app/glance/**
   - lib/kaps/solar_dial.*
   - lib/kaps/world_clock.*
+  - lib/kaps/meetings.*
+  - lib/kaps/rgb.h
 ---
 
-# The Glance page
+# The Glance page and the meeting screen
 
-Glance is the page to the right of Home. It shows the owner's picture and name, a sun and moon dial for the weather city, and two world clocks whose cities are chosen on the iPod. The dial is the one on the Glance knob, redrawn here at two thirds of its size. The page fetches almost nothing itself: the picture and name come from the summon service and the dial from the weather service's forecast. Only a world clock's UTC offset is new, and the glance service keeps it.
+Glance is the page to the right of Home. It shows the owner's picture and name with a countdown to the next meeting, a sun and moon dial for the weather city, and two world clocks whose cities are chosen on the iPod. While a meeting is on, an amber screen covers every page. The dial is the one on the Glance knob, redrawn here at two thirds of its size.
+
+The page fetches almost nothing itself. The picture and name come from the summon service and the dial from the weather service's forecast. The glance service keeps the two things that are new: each world clock's UTC offset, and the list of meetings the phone publishes.
 
 ```mermaid
 flowchart LR
   SUM[summon service] -- "picture, name" --> PAGE[KapsGlanceView]
   WX[weather service] -- "sunrise, sunset, moon phase" --> PAGE
-  GL[glance service] -- "two cities, offsets" --> PAGE
+  GL[glance service] -- "two cities, offsets, meetings" --> PAGE
+  SUM -- "meetings, from the broker" --> GL
+  GL -- "a meeting is on" --> LOCK[KapsMeetingView in the shell]
   PAGE --> DIAL[KapsSolarDialView]
   PAGE -- "tap a clock" --> PICK[KapsCityPicker]
   PICK -- "city search" --> WX
@@ -34,7 +41,9 @@ flowchart LR
 | Dial | Draws the ring, the moon, the hand and the words with Core Graphics | `app/KapsSolarDialView.m` |
 | Dial rules | The angle of a time, the sky's colour at an angle, the phase's name and lit share, the ring's words and where each sits | `lib/kaps/solar_dial.c` |
 | City search | A title bar with Cancel, a search bar and the matches, over the whole page | `app/KapsCityPicker.m` |
-| glance service | The two cities and their offsets, and when to ask for an offset again | `app/KapsGlanceService.m` |
+| glance service | The two cities and their offsets, when to ask for an offset again, and the last meeting list | `app/KapsGlanceService.m` |
+| Meeting rules | Reads the phone's list; the next meeting; whether one is on and when the block ends; the countdown; the owner's tile's colours | `lib/kaps/meetings.c` |
+| Meeting screen | The amber screen: the time, "In Meeting", when the block ends, and the Summon hold | `app/KapsMeetingView.m` |
 | Clock rules | A city's time, its day against the iPod's, its difference, and when its offset is due | `lib/kaps/world_clock.c` |
 | Moon | The full moon, cropped to its disc at 250 pixels, from `assets/moon-full.webp` | `app/glance/moon.png` |
 
@@ -42,7 +51,23 @@ flowchart LR
 
 The page is 320 points wide with 8 points between tiles. The owner's tile is 100 points high, the dial's tile 244 with a 236 point dial in it, and the two clocks share what is left. When a summon banner takes 32 points from the top, the owner's tile drops to 84 and the clocks take the rest.
 
-The owner's tile shows the picture in a circle, or the name's first letter when the phone hasn't sent one, with the name and today's date beside it.
+The owner's tile shows the picture in a circle, or the name's first letter when the phone hasn't sent one, with the name beside it. Under the name is today's date, or the next meeting when there is one.
+
+### Meetings
+
+The phone publishes one retained topic at QoS 1, and nothing but start and end times is in it:
+
+| Topic | Writer | Payload |
+| --- | --- | --- |
+| `kaps/ipod/meetings` | phone | `{"v":1,"updated":<unix seconds>,"events":[{"start":<unix seconds>,"end":<unix seconds>}]}` |
+
+The list covers the next 24 hours, as the knob's does. `kaps_meetings_read` keeps the 32 earliest events, drops one that doesn't end after it starts, and refuses a payload it can't read or whose `v` isn't 1, which leaves the last good list in place. The iPod works everything else out from the list and its own clock, so it stays right while the phone sleeps.
+
+The topic arrives over the summon service's broker connection ([Summon](summon.md)). That service posts `KapsBrokerMessageNotification` for a message that isn't its own, and the glance service takes the one on this topic, saves the payload and announces a change.
+
+- **The badge.** The next meeting is the first to start after now; one already on isn't next. The tile shows "Next meeting in 2h 42m" on a pill and "at 2:00 PM" under it, with the day when it isn't today on the iPod's clock ("at Mon 9:30 AM"). The time left rounds minutes up and shows only the parts it has: "2h 42m", "42m". It can also show days ("3d 4h 12m"), which a list that only reaches 24 hours ahead never needs. When the list is an hour old the line adds "not updated".
+- **The tile's colours.** `kaps_meetings_tile_look` gives the tile a left and a right colour for the minutes left, and the view draws a gradient between them. It is dark (`#171a22`) at an hour or more. Inside the hour it blends toward amber, the right side ahead of the left. At 15 minutes it is amber (`#F4A93A` to `#D9861A`), from there it blends toward red, and from 5 minutes it is red (`#E8504E` to `#A32D2D`). The text, the badge and the ring round the picture follow the tile: white text with an amber badge on a dark tile, dark ink with a dark badge on a bright one, white with a white badge on a red one.
+- **The meeting screen.** A meeting is on while `start <= now < end` for any event, and the block runs through every event that touches or overlaps it (`kaps_meetings_on`). The shell shows `KapsMeetingView` above every page and under the summon banner ([The page shell](page-shell.md)). It reads the time with seconds, "In Meeting", "Back at" and the block's end. The lower part is the Summon page's hold in a small form (`KapsSummonView` with `onMeetingScreen`), whose one line is "Press and hold to summon <name>" at rest and Summon's own words after a hold (`kaps_summon_meeting_line`).
 
 ### The dial
 
@@ -65,15 +90,16 @@ The offset comes from Open-Meteo, because iOS 4.2.1 carries time zone rules from
 
 ### Developer builds
 
-`kaps-notify dev.kaps.page 4` opens the page. `kaps-notify dev.kaps.clock 0` (or `1`) opens that clock's city search, looks up a fixed city and takes the first match six seconds after the matches show, which stands in for the typing and the tap.
+`kaps-notify dev.kaps.page 4` opens the page. `kaps-notify dev.kaps.meeting 38` stands in for the phone with one half-hour meeting 38 minutes away; `0` is a meeting that is on for two more minutes and `9999` an empty list. `kaps-notify dev.kaps.clock 0` (or `1`) opens that clock's city search, looks up a fixed city and takes the first match six seconds after the matches show, which stands in for the typing and the tap.
 
 ## Data
 
 | Where | What |
 | --- | --- |
 | `services/glance/clocks.plist` | The two clocks: each city's name, latitude and longitude, its last offset and when that was fetched |
+| `services/glance/meetings.json` | The last meeting list, as the phone sent it |
 
-The cities and offsets are read at launch, so the clocks are right without Wi-Fi. Everything else on the page is another service's data.
+Both are read at launch, so the clocks, the badge and the meeting screen are right without Wi-Fi. Everything else on the page is another service's data.
 
 ## Decisions
 

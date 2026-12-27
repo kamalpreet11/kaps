@@ -78,7 +78,7 @@ LIB_MODULES := version redirect nav slots clock power brightness \
                weather_codes weather openmeteo forecast_text wallpapers city_scene \
                chat_queue chat_protocol chat_store \
                mqtt websocket summon mqtt_session \
-               solar_dial world_clock
+               solar_dial world_clock meetings
 LIB_SRC     := $(patsubst %,lib/kaps/%.c,$(LIB_MODULES))
 HOST_TESTS  := $(patsubst %,$(BUILD)/host/%_test,$(LIB_MODULES))
 
@@ -101,6 +101,7 @@ APP_SRC   := app/main.m app/KapsAppDelegate.m app/KapsShellController.m app/Kaps
              app/KapsWeatherController.m app/KapsChatService.m app/KapsChatView.m \
              app/KapsSummonService.m app/KapsSummonLink.m app/KapsSummonView.m \
              app/KapsGlanceService.m app/KapsGlanceView.m app/KapsSolarDialView.m app/KapsCityPicker.m \
+             app/KapsMeetingView.m \
              app/KapsWallpapers.m app/KapsCityWallpaper.m $(LIB_SRC)
 # Each wallpaper's own pictures, copied into the app as they are.
 WALLPAPER_FILES := $(shell find app/wallpapers -type f 2>/dev/null)

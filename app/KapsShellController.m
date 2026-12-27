@@ -2,11 +2,14 @@
 
 #import "KapsAppPages.h"
 #import "KapsChatView.h"
+#import "KapsGlanceService.h"
 #import "KapsHomeView.h"
+#import "KapsMeetingView.h"
 #import "KapsServices.h"
 #import "KapsSummonService.h"
 #import "KapsSystemController.h"
 
+#include <time.h>
 #ifdef KAPS_DEV
 #include <notify.h>
 #endif
@@ -38,6 +41,7 @@ static CGRect offscreen_frame(kaps_page page, CGRect frame, CGRect bounds) {
 @interface KapsShellController ()
 - (void)moveTo:(kaps_page)next animated:(BOOL)animated;
 - (void)refreshBanner;
+- (void)refreshMeeting;
 @end
 
 @implementation KapsShellController
@@ -61,6 +65,8 @@ static CGRect offscreen_frame(kaps_page page, CGRect frame, CGRect bounds) {
   [pages release];
   [[NSNotificationCenter defaultCenter] removeObserver:self];
   [banner release];
+  [meetingTimer invalidate];
+  [meetingView release];
   [super dealloc];
 }
 
@@ -97,9 +103,47 @@ static CGRect offscreen_frame(kaps_page page, CGRect frame, CGRect bounds) {
   KapsSummonService *summon = [services serviceWithId:@"summon"];
   [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(refreshBanner) name:KapsServiceDidChangeNotification object:summon];
   [self refreshBanner];
+  [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(refreshMeeting) name:KapsServiceDidChangeNotification object:[services serviceWithId:@"glance"]];
+  [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(refreshMeeting) name:UIApplicationSignificantTimeChangeNotification object:nil];
 #ifdef KAPS_DEV
   [self listenForDeveloper];
 #endif
+}
+
+/* Shows the meeting screen while a meeting is on and takes it away when the
+ * block ends (lib/kaps/meetings.c). It lies over every page, under the banner,
+ * and nothing under it moves until it goes. */
+- (void)refreshMeeting {
+  [meetingTimer invalidate];
+  meetingTimer = nil;
+  if (!running) return;
+  KapsGlanceService *glance = [services serviceWithId:@"glance"];
+  long now = (long)time(NULL), end = 0;
+  BOOL on = kaps_meetings_on(glance.meetings, now, &end) ? YES : NO;
+  if (on) {
+    if (meetingView == nil) meetingView = [[KapsMeetingView alloc] initWithFrame:self.view.bounds services:services];
+    [meetingView showBlockEnd:end];
+  }
+  if (on != inMeeting) {
+    inMeeting = on;
+    if (on) {
+      [self.view endEditing:YES]; /* a keyboard would sit over the screen */
+      meetingView.alpha = 0;
+      [self.view insertSubview:meetingView belowSubview:banner];
+      [UIView animateWithDuration:SLIDE_SECONDS animations:^{ meetingView.alpha = 1; }];
+    } else {
+      UIView *leaving = meetingView;
+      [UIView animateWithDuration:SLIDE_SECONDS
+          animations:^{ leaving.alpha = 0; }
+          completion:^(BOOL finished) {
+            if (!inMeeting) [leaving removeFromSuperview];
+          }];
+    }
+  }
+  long change = kaps_meetings_next_change(glance.meetings, now);
+  if (change > now) {
+    meetingTimer = [NSTimer scheduledTimerWithTimeInterval:change - now + 0.2 target:self selector:@selector(refreshMeeting) userInfo:nil repeats:NO];
+  }
 }
 
 /* Where a page rests. The banner lies over Home and Summon, which have room at
@@ -170,6 +214,7 @@ static CGRect offscreen_frame(kaps_page page, CGRect frame, CGRect bounds) {
 
 /* The chat scrolls, so a swipe there counts only on its title bar. */
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)recognizer shouldReceiveTouch:(UITouch *)touch {
+  if (inMeeting) return NO; /* the meeting screen holds the pages still */
   if (current != KAPS_PAGE_INPUT) return YES;
   KapsChatView *chat = (KapsChatView *)[self viewForPage:KAPS_PAGE_INPUT];
   return [chat swipeClosesFrom:[touch locationInView:chat]];
@@ -180,6 +225,7 @@ static CGRect offscreen_frame(kaps_page page, CGRect frame, CGRect bounds) {
 }
 
 - (void)showHome {
+  if (inMeeting) return;
   [self moveTo:kaps_nav_home(current) animated:YES];
 }
 
@@ -217,9 +263,11 @@ static CGRect offscreen_frame(kaps_page page, CGRect frame, CGRect bounds) {
   }
 }
 
-- (void)setClockRunning:(BOOL)running {
+- (void)setClockRunning:(BOOL)nowRunning {
   [self view];
-  [home setClockRunning:running];
+  [home setClockRunning:nowRunning];
+  running = nowRunning;
+  [self refreshMeeting]; /* a meeting may have started or ended while the iPod slept */
 }
 
 @end

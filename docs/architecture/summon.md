@@ -36,6 +36,7 @@ All are retained and sent at QoS 1. Each has one writer, which the broker's acce
 | `kaps/ipod/config` | phone | `{"owner":"<name>"}`, 1 to 24 characters |
 | `kaps/ipod/avatar` | phone | A square 320 pixel JPEG of at most 64 KB, or nothing for no picture |
 | `kaps/ipod/status` | iPod | `online` or `offline` |
+| `kaps/ipod/meetings` | phone | When the owner's meetings start and end ([The Glance page](glance.md)) |
 
 **A summon is active while its id differs from the last cleared id.** `lib/kaps/summon.c` and `Ipod.kt` apply the same rule. A clear names the summon it answers, so an old one never removes a new summon, and the two may arrive in either order. A payload that isn't right is ignored.
 
@@ -48,13 +49,14 @@ All are retained and sent at QoS 1. Each has one writer, which the broker's acce
 | Session | One connection: upgrade, login, subscribe, publish, ping, close | `lib/kaps/mqtt_session.c` |
 | Link | A thread that connects, reconnects and sends | `app/KapsSummonLink.m` |
 | Service | The state, name and picture, kept in `services/summon/` | `app/KapsSummonService.m` |
-| Page | The picture, the ring and the one-second hold | `app/KapsSummonView.m` |
+| Page | The picture, the ring and the one-second hold. The meeting screen uses the same view in a small form | `app/KapsSummonView.m` |
 
 - **Sending.** The page says "Calling" until the broker confirms the summon. If the connection drops first, the link sends the same id again on the next one. After 10 seconds without a confirmation the service gives up, and the link sends nothing later. If the broker did get it, its retained copy makes the summon active on the next connection.
 - **Waiting.** The thread sleeps in `select` on the socket and a pipe. A hold writes to the pipe, so the summon leaves at once, and a link that was waiting to reconnect tries straight away.
 - **Reconnecting.** After 2 seconds, doubling to 60.
 - **Keep-alive.** 30 seconds. The session pings after 20 seconds without sending and gives up after 45 without hearing anything.
 - **Online.** The link publishes `online` on connecting and `offline` before it leaves, and `offline` is its last will. It listens to its own status and repeats `online` when an older connection's goodbye lands late.
+- **One connection.** The link subscribes to every `kaps/ipod/` topic Kaps reads, the meetings topic included. The service keeps its own five and posts `KapsBrokerMessageNotification`, with the topic and payload, for any other, so the glance service gets the meeting list without a second connection.
 - **Locking.** The service runs like every other: only with Kaps in front and unlocked. On unlock it reads `kaps.conf` again and catches up.
 
 The banner belongs to the shell ([The page shell](page-shell.md)).
@@ -70,11 +72,14 @@ The app is in `companion/`, as `dev.kaps.companion`, for Android 11 and newer. I
 | Broker | The connection, held while the service runs | `Broker.kt` |
 | Service | Runs in the foreground from boot and shows the notifications | `KapsService.kt` |
 | Picture | Framing, and a JPEG small enough for the iPod | `Picture.kt` |
+| Meetings | Which calendar rows count, and the list to send | `Meetings.kt` |
+| Calendar | Reads the phone's calendars and the next 24 hours of events | `Calendars.kt` |
 | Setup | The imported login and certificate, stored encrypted | `Setup.kt`, `ClientCert.kt` |
 | Screens | Everything the owner sees | `ui/` |
 
 - **Ringing.** A summon rings once per id. The app remembers the last id that rang, so after a restart an unanswered summon comes back without sound.
 - **Clearing.** The notification and the summon stay until the broker has the clear. If that fails, both say so.
+- **Meetings.** With "Meetings on the iPod" on and calendar access given, the app sends the list when the switch changes, on every new connection, two seconds after the calendar last changed, and from the nine-minute alarm when the list changed or the last one is 15 minutes old. The owner chooses the calendars in a picker that saves on Done; the choice is kept as the set of chosen calendars, or as nothing at all when every one is ticked, so a calendar added later counts only in that case. A meeting is in a chosen calendar, not all-day, not declined, not cancelled, not marked free, ends after now and starts within 24 hours; at most 32 go, soonest first. Turning the switch off sends an empty list, on the next connection if the phone is offline.
 - **Sleeping.** A sleeping phone can't ping every few seconds, so its keep-alive is 20 minutes. An alarm wakes the phone about every 9 minutes, the most Android allows then, and asks the broker something. A connection that doesn't answer within 8 seconds is made again. A change of network checks it too.
 
 ## Data
@@ -84,7 +89,7 @@ The app is in `companion/`, as `dev.kaps.companion`, for Android 11 and newer. I
 | iPod, `services/summon/state.plist` | The last summon, the last cleared one, the name |
 | iPod, `services/summon/picture.jpg` | The picture |
 | iPod, `kaps.conf` | The five `mqtt.*` lines ([Core services](core-services.md)) |
-| Phone, encrypted preferences | The setup file, and the last summon that rang |
+| Phone, encrypted preferences | The setup file, the last summon that rang, the meetings switch and the calendars chosen |
 | Broker | The last message on each topic |
 
 ## Decisions

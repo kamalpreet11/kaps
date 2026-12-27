@@ -11,23 +11,34 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.database.ContentObserver
 import android.net.ConnectivityManager
 import android.net.Network
 import android.os.Build
 import android.os.SystemClock
+import android.provider.CalendarContract
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
-/** Holds the broker connection while the app is closed, and turns a summon into a notification. */
+/** Holds the broker connection while the app is closed, turns a summon into a notification, and keeps the iPod's meeting list current. */
 class KapsService : LifecycleService() {
     private val app get() = application as KapsApp
     private val network = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) { app.scope.launch { app.broker.check() } }
+    }
+    /** The calendar says when anything on it changes, often several times in a row. */
+    private val changes = Channel<Unit>(Channel.CONFLATED)
+    private val calendar = object : ContentObserver(null) {
+        override fun onChange(selfChange: Boolean) { changes.trySend(Unit) }
     }
 
     override fun onCreate() {
@@ -50,6 +61,22 @@ class KapsService : LifecycleService() {
                 }
             }
         }
+        // Each new connection gets the list, and so does every change to the calendar while meetings are on.
+        lifecycleScope.launch { app.broker.link.collect { if (it == Link.CONNECTED) app.sendMeetings(force = true) } }
+        lifecycleScope.launch {
+            app.meetingsOn.collectLatest { on ->
+                if (!on) return@collectLatest
+                contentResolver.registerContentObserver(CalendarContract.CONTENT_URI, true, calendar) // events and their instances
+                try {
+                    for (change in changes) {
+                        delay(SETTLE_MS)
+                        app.sendMeetings()
+                    }
+                } finally {
+                    contentResolver.unregisterContentObserver(calendar)
+                }
+            }
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -63,6 +90,8 @@ class KapsService : LifecycleService() {
     }
 
     companion object {
+        private const val SETTLE_MS = 2_000L
+
         fun start(context: Context) {
             runCatching { context.startForegroundService(Intent(context, KapsService::class.java)) }
                 .onFailure { Log.w("kaps.service", "not started: ${it.message}") }
@@ -135,20 +164,25 @@ class ClearReceiver : BroadcastReceiver() {
     }
 }
 
-/** Wakes the phone every nine minutes, the most a sleeping phone allows, to prove the connection. */
+/** Wakes the phone every nine minutes, the most a sleeping phone allows, to prove the connection and send the meetings again when they are due. */
 class CheckReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         schedule(context)
         val app = context.applicationContext as KapsApp
         val pending = goAsync()
         app.scope.launch {
-            app.broker.check()
+            withTimeoutOrNull(AWAKE_MS) {
+                app.broker.check()
+                app.sendMeetings()
+            }
             pending.finish()
         }
     }
 
     companion object {
         private const val EVERY_MS = 9 * 60_000L
+        /** Android gives a receiver about ten seconds. */
+        private const val AWAKE_MS = 9_000L
         fun schedule(context: Context) = context.getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(
             AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + EVERY_MS,
             PendingIntent.getBroadcast(context, 1, Intent(context, CheckReceiver::class.java), PendingIntent.FLAG_IMMUTABLE),

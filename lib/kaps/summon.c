@@ -118,6 +118,14 @@ void kaps_summon_detail(const kaps_summon *s, char *buf, size_t size) {
   snprintf(buf, size, "%s", text);
 }
 
+void kaps_summon_meeting_line(const kaps_summon *s, const char *owner, char *buf, size_t size) {
+  switch (kaps_summon_state_of(s)) {
+    case KAPS_SUMMON_IDLE: snprintf(buf, size, "Press and hold to summon %s", owner); break;
+    case KAPS_SUMMON_FAILED: snprintf(buf, size, "Couldn't reach %s. Try again.", owner); break;
+    default: kaps_summon_title(s, owner, buf, size); break;
+  }
+}
+
 void kaps_summon_initial(const char *owner, char buf[8]) {
   size_t n = owner[0] ? 1 : 0;
   while (n && n < 4 && ((unsigned char)owner[n] & 0xc0) == 0x80) n++;

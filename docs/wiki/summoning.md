@@ -25,6 +25,14 @@ The Kaps app shows your devices. For now that's the iPod, with whether it is onl
 - **Change the picture:** tap the iPod, then **Choose picture**. Drag and pinch until it sits well in the circle, and tap **Send to iPod**.
 - **Change the name** in the box under it.
 
+### Meetings on the iPod
+
+Turn on **Meetings on the iPod** on the iPod's screen in the app and allow calendar access. The app then tells the iPod when your meetings start and end for the next 24 hours, and nothing else about them: no titles, people or places. The iPod counts down to the next one on the Glance page and turns amber while one is on ([Using Kaps](using-kaps.md#during-a-meeting)).
+
+Every calendar on the phone counts at first. To pick, tap **Choose** beside **Calendars**: tick as many as you want, with **All** and **None** to set the whole list, then tap **Done**. Nothing changes until Done, and Cancel leaves the choice as it was. If you tick only some, a calendar added to the phone later is left out until you tick it.
+
+All-day events, ones you declined, cancelled ones and ones marked free don't count. Under the calendars the app shows the next meeting the iPod will hear of and when it last sent the list ("Sent to the iPod at 11:52 PM"). Turning the switch off clears the iPod's list, which also ends an amber screen.
+
 If the iPod is locked or away, it takes the changes the next time it connects. Android keeps a quiet "Listening for summons" notification up while the app runs.
 
 ## Setting it up
@@ -45,7 +53,7 @@ You need the iPod's broker login in `kaps.conf` ([Connecting Kaps to the platfor
    mqtt.password = <password>
    ```
 
-3. With the phone connected over USB and USB debugging on, install the app and copy the file to it:
+3. With the phone connected over USB and USB debugging on, install the app and copy the file to it. The app goes to the phone's main user only, so a phone with a work profile, Secure Folder or dual apps gets one copy:
 
    ```bash
    make companion-install
@@ -66,6 +74,7 @@ You need the iPod's broker login in `kaps.conf` ([Connecting Kaps to the platfor
 | "Couldn't reach" on the iPod | Check its Wi-Fi. Settings → Network shows whether it reaches the broker |
 | The phone says the iPod is "Offline or locked" | Unlock the iPod with Kaps in front |
 | "Couldn't clear it" on the phone | The phone is offline. The summon stays until you try again |
+| The switch for meetings turns itself off | The app has no calendar access. Allow it in the phone's settings for Kaps |
 | Summons arrive late | Allow background use in the app's Settings. Some phones also have a battery setting of their own for each app |
 | The app says the file has no certificate or key | Make the bundle again with `bin/mqtt-ca bundle` |
 
