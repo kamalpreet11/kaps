@@ -25,7 +25,7 @@ node --test "tools/**/*.test.mjs" && node tools/privacy-scan/scan.mjs && make -s
 | MQTT | `tools/net/mqtt.test.mjs` | The MQTT session, through the Mac's `kaps-mqtt`, against a small broker written in the test |
 | Phone app | `companion/app/src/test/` | The messages, the summon rule, when a summon rings, the picture's size and framing, and the setup file |
 | Build | `tools/toolchain/build.test.mjs` | The armv6 build, the `Makefile` and what git ignores |
-| Logo | `tools/logo/logo.test.mjs` | That the logo in `assets/logo.png` is square and opens the README, the iPod's icon is 57 pixels and named in `Info.plist`, and the phone app's launcher icon is the logo |
+| Logo | `tools/logo/logo.test.mjs` | That the logo in `assets/logo.png` is a square picture with a transparent background and opens the README, the iPod's icon is 57 pixels and named in `Info.plist`, and the phone app's launcher icon is the logo |
 | Privacy | `tools/privacy-scan/` | That nothing personal would be committed |
 
 `make test` compiles the shared C library in `lib/kaps/` and its tests in `lib/kaps/tests/` for the Mac and runs them. Each module `lib/kaps/<module>.c` has its tests in `lib/kaps/tests/<module>_test.c`, built as a program of its own with the small harness in `check.h`. Each test prints `ok` or `FAIL` with its name. Tests that read a server's reply load recorded replies from `lib/kaps/tests/fixtures/` with `fixture.h`, so they never touch the network: an Open-Meteo forecast for Tokyo and a city search for Springfield. Record new ones for well-known places, never your own.

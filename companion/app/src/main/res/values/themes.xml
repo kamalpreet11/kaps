@@ -1,7 +1,7 @@
 <resources>
     <color name="ground">#08090C</color>
-    <!-- The ground the logo was drawn on, so the launcher icon has no seam. -->
-    <color name="logo_ground">#111216</color>
+    <!-- The launcher icon's ground, behind the logo: the dark the logo was drawn on. -->
+    <color name="logo_ground">#101115</color>
     <style name="Theme.Kaps" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/ground</item>
     </style>
