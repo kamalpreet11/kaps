@@ -20,6 +20,8 @@ Kaps is public. Read this before your first commit, and again when the privacy s
 - API keys, tokens, passwords and private keys. Keep them in `.env`, which git ignores, and commit a `.env.example` with placeholders.
 - Real assistant data in fixtures, logs or screenshots: messages, contacts, calendar entries, voice recordings. Make up test data.
 
+One exception, by the owner's choice: the pictures in `docs/screenshots/` show his own picture, name and weather city, and one question he asked the agent, because the README shows Kaps the way he uses it. The meetings and summons in them are made up. Take new ones with a developer build's stand-ins for meetings and summons, so no real calendar entry or message ends up in a picture.
+
 When an example needs a value, use one made for documentation: `jane@example.com`, `192.0.2.10` (or the `198.51.100.0/24` and `203.0.113.0/24` ranges), `example.ts.net`, `<your-api-key>`.
 
 ## Set up a clone
