@@ -21,7 +21,7 @@ flowchart TB
   HOME[Home: wallpaper + clock]
   HOME -- "swipe down" --> SYS[System]
   HOME -- "swipe up" --> IN[Input: the chat]
-  HOME -- "swipe left" --> R[Right app slot]
+  HOME -- "swipe left" --> R[Right app slot: Glance]
   HOME -- "swipe right" --> L[Left app slot: Summon]
 ```
 
@@ -34,7 +34,7 @@ flowchart TB
 | Home | The wallpaper at the back, the time and date on top, redrawn just after each minute starts, on a significant time change and on a locale change | `app/KapsHomeView.m`, `lib/kaps/clock.c` |
 | App slots | The app id in each side slot, and the registry of apps | `lib/kaps/slots.c`, `app/KapsAppPages.m` |
 | Input | The chat with the agent | `app/KapsChatView.m` ([The chat with the agent](agent-chat.md)) |
-| Placeholders | A title and one line of text, for slots with no app | `app/KapsPlaceholderView.m` |
+| Placeholders | A title and one line of text, for a slot with no app | `app/KapsPlaceholderView.m` |
 | Banner | Says the owner has been summoned, over every page | `app/KapsShellController.m` ([Summon](summon.md)) |
 | Wallpapers | The registry, the view class for each id, the saved choice and the System → Wallpapers screen | `lib/kaps/wallpapers.c`, `app/KapsWallpapers.m` |
 
@@ -42,8 +42,8 @@ flowchart TB
 | --- | --- | --- |
 | Up | Input, the chat with the agent | Bottom |
 | Down | System | Top |
-| Left | Right app slot | Right |
-| Right | Left app slot | Left |
+| Left | Right app slot, Glance | Right |
+| Right | Left app slot, Summon | Left |
 
 The opposite swipe, or the Home button, slides the page back out. A side page never leads straight to another side page. Leaving System resets it to its top list.
 
@@ -51,11 +51,11 @@ On Input a swipe counts only when it starts on the title bar, because the messag
 
 ### App slots
 
-Each slot holds an app id. The left one starts as `summon` and the right one as `empty`. `lib/kaps/slots.c` lists the apps Kaps knows, and the first entry is the fallback for an unknown id. There are two: `empty`, titled "No app assigned", and `summon` ([Summon](summon.md)). `+viewForAppId:frame:services:` in `app/KapsAppPages.m` builds the view for an id, and `empty` gets a placeholder that reads "Apps for this slot come later." Nothing on the iPod changes a slot yet.
+Each slot holds an app id. The left one starts as `summon` and the right one as `glance`. `lib/kaps/slots.c` lists the apps Kaps knows, and the first entry is the fallback for an unknown id. There are three: `empty`, titled "No app assigned", `summon` ([Summon](summon.md)) and `glance` ([The Glance page](glance.md)). `+viewForAppId:frame:services:` in `app/KapsAppPages.m` builds the view for an id, and `empty` gets a placeholder that reads "Apps for this slot come later." Nothing on the iPod changes a slot yet.
 
 ### The banner
 
-While a summon is active, an orange banner 32 points high lies across the top of the screen, above every page. Home and Summon have room for it. System, Chat and the right slot start below it, so their title bars and swipes stay in reach. When it comes or goes with one of those open, the page moves with it. It is drawn upright, also when City has turned to landscape.
+While a summon is active, an orange banner 32 points high lies across the top of the screen, above every page. Home and Summon have room for it. System, Chat and the right slot start below it, so their title bars and swipes stay in reach, and Glance lays its tiles out again in the shorter space. When it comes or goes with one of those open, the page moves with it. It is drawn upright, also when City has turned to landscape.
 
 ### Home
 

@@ -1,5 +1,6 @@
 #import "KapsAppPages.h"
 
+#import "KapsGlanceView.h"
 #import "KapsPlaceholderView.h"
 #import "KapsServices.h"
 #import "KapsSummonView.h"
@@ -12,6 +13,9 @@
   /* Register new apps here, by app->id. */
   if (strcmp(app->id, "summon") == 0) {
     return [[[KapsSummonView alloc] initWithFrame:frame service:[services serviceWithId:@"summon"]] autorelease];
+  }
+  if (strcmp(app->id, "glance") == 0) {
+    return [[[KapsGlanceView alloc] initWithFrame:frame services:services] autorelease];
   }
   return [[[KapsPlaceholderView alloc] initWithFrame:frame
                                                title:[NSString stringWithUTF8String:app->title]

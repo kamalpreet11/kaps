@@ -64,6 +64,8 @@ Watch for four things:
 - **City time.** Times are seconds since the epoch. For the city's wall clock or weekday, use `kaps_weather_city_time(t, f->utc_offset, &tm)`, never `localtime`, which gives the iPod's own time zone.
 - **No network calls from readers.** Read the service; if you need data it doesn't have, add the field to the service.
 
+To show another city's clock, don't trust the iPod's own time zone rules, which date from 2010. `kaps_om_zone_url` asks Open-Meteo for a place's zone alone and `kaps_om_parse_zone` reads its UTC offset; the glance service (`app/KapsGlanceService.m`) is the example.
+
 ## Add a wallpaper
 
 1. **Register it** in `lib/kaps/wallpapers.c`: an id, a title, the ids of the services it reads, its settings if it has any (each a key, a title and a short list of choices, the first being the default), and whether it draws the clock itself. The service list documents the wallpaper and its tests; the app doesn't read it. The first entry is the default wallpaper. Add lines to `lib/kaps/tests/wallpapers_test.c`. Read a setting with `+[KapsWallpapers choiceFor:ofWallpaper:]` and listen for `KapsWallpaperSettingsDidChangeNotification`.
@@ -103,7 +105,7 @@ node tools/wallpaper/city/sim/serve.mjs
 
 ## Add an app to a slot
 
-The left and right pages are app slots. The left one holds Summon and the right one `empty`, and nothing on the iPod changes them yet.
+The left and right pages are app slots. The left one holds Summon and the right one Glance, and nothing on the iPod changes them yet.
 
 1. **Register it** in `lib/kaps/slots.c`: an id and a title. The first entry, `empty`, is the fallback for an unknown id, so add yours after it. Add a line to `lib/kaps/tests/slots_test.c`.
 2. **Build its view** in `+viewForAppId:frame:services:` in `app/KapsAppPages.m`, by `app->id`. An id gets a placeholder until you add a branch for it.

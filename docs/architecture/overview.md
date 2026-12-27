@@ -18,6 +18,7 @@ This page is the map. Each design has its own page:
 | The HTTPS stack, its errors and `kaps-fetch` | [Network and TLS](network-and-tls.md) |
 | The chat page, its queue, retries and the request to the agent | [The chat with the agent](agent-chat.md) |
 | The summon page, the MQTT client and the phone app | [Summon](summon.md) |
+| The Glance page, its sun and moon dial and its world clocks | [The Glance page](glance.md) |
 | The service registry, the iPod's config, the network and weather services | [Core services and the iPod's config](core-services.md) |
 | The charger rule, the light sensor and the backlight fade | [Power and brightness](power-and-brightness.md) |
 | The armv6 build, developer builds and the install layout | [Build and install](build-and-install.md) |
@@ -41,8 +42,8 @@ flowchart TB
 
 | Path | What it is |
 | --- | --- |
-| `app/` | The UIKit app, in Objective-C with manual reference counting: `main.m` and the app delegate, the page shell, Home and its wallpapers, the chat page, the Summon page, the placeholder pages, the System, Settings, Network, Weather, Wallpapers and Power screens, the power and light sensor code, the core services, the HTTPS wrapper, the developer screenshot listener, and the `Info.plist` template and wallpaper |
-| `lib/kaps/` | The shared C library: the version, the redirect rule, page navigation, app slots, clock text, power rules and brightness curve; the network stack (`buf`, `url`, `http`, `tls`, `https`, `neterr`), JSON, the iPod's config file, the core-services registry, Open-Meteo requests and replies (`openmeteo`), the weather rules (`weather`, `weather_codes`), the City wallpaper's words (`forecast_text`), the chat (`chat_queue`, `chat_protocol`, `chat_store`), Summon (`summon`) and the MQTT client under it (`mqtt`, `websocket`, `mqtt_session`) and the wallpaper registry (`wallpapers`). The app and `kaps-fetch` link all of it, the tweak only `redirect.c`, and on the Mac `lib/kaps/tests/` tests it |
+| `app/` | The UIKit app, in Objective-C with manual reference counting: `main.m` and the app delegate, the page shell, Home and its wallpapers, the chat page, the Summon page, the Glance page with its dial and city search, the placeholder pages, the System, Settings, Network, Weather, Wallpapers and Power screens, the power and light sensor code, the core services, the HTTPS wrapper, the developer screenshot listener, and the `Info.plist` template, the wallpaper and the Glance page's moon picture |
+| `lib/kaps/` | The shared C library: the version, the redirect rule, page navigation, app slots, clock text, power rules and brightness curve; the network stack (`buf`, `url`, `http`, `tls`, `https`, `neterr`), JSON, the iPod's config file, the core-services registry, Open-Meteo requests and replies (`openmeteo`), the weather rules (`weather`, `weather_codes`), the City wallpaper's words (`forecast_text`), the chat (`chat_queue`, `chat_protocol`, `chat_store`), Summon (`summon`) and the MQTT client under it (`mqtt`, `websocket`, `mqtt_session`), the Glance page's dial and clocks (`solar_dial`, `world_clock`) and the wallpaper registry (`wallpapers`). The app and `kaps-fetch` link all of it, the tweak only `redirect.c`, and on the Mac `lib/kaps/tests/` tests it |
 | `companion/` | The Kaps phone app for Android, in Kotlin |
 | `lib/kaps/tests/` | One test program per module, the `check.h` harness, and recorded Open-Meteo replies in `fixtures/` |
 | `lib/mbedtls-config/` | Kaps's changes to Mbed TLS's configuration |

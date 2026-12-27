@@ -9,6 +9,7 @@ static const kaps_service_info services[] = {
     {"weather", "Weather"},
     {"chat", "Chat"},
     {"summon", "Summon"},
+    {"glance", "Glance"},
 };
 
 #define SERVICE_COUNT (sizeof services / sizeof services[0])

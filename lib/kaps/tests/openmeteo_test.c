@@ -183,10 +183,35 @@ static void nulls_and_errors(void) {
   free(f);
 }
 
+/* The request a world clock makes: only the place's zone. */
+static void zone(void) {
+  kaps_buf b;
+  kaps_buf_init(&b);
+  kaps_om_zone_url(&b, 35.6895, 139.6917);
+  expect_str("the zone URL asks for the place's zone and nothing else", kaps_buf_cstr(&b),
+             "https://api.open-meteo.com/v1/forecast?latitude=35.6895&longitude=139.6917&timezone=auto&forecast_days=1");
+  kaps_buf_free(&b);
+
+  size_t len;
+  char *json = read_fixture("zone-tokyo.json", &len);
+  char err[128];
+  long offset = -1;
+  expect_int("a zone reply parses", kaps_om_parse_zone(json, len, &offset, err, sizeof err), 0);
+  expect_int("with the zone's offset in seconds", offset, 32400);
+  free(json);
+
+  const char *error = "{\"reason\":\"Latitude must be in range of -90 to 90\xc2\xb0. Given: 999.0.\",\"error\":true}";
+  expect_int("an error reply is an error", kaps_om_parse_zone(error, strlen(error), &offset, err, sizeof err), -1);
+  expect_str("with Open-Meteo's reason", err, "Latitude must be in range of -90 to 90\xc2\xb0. Given: 999.0.");
+  const char *bare = "{\"latitude\":1,\"longitude\":2}";
+  expect_int("a reply without an offset is an error", kaps_om_parse_zone(bare, strlen(bare), &offset, err, sizeof err), -1);
+}
+
 int main(void) {
   urls();
   places();
   tokyo();
   nulls_and_errors();
+  zone();
   return check_done();
 }

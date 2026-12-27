@@ -22,6 +22,7 @@
 @property (nonatomic, readonly) BOOL configured; /* kaps.conf has the broker's five lines */
 @property (nonatomic, readonly) kaps_summon_state state;
 @property (nonatomic, readonly) UIImage *picture; /* nil until the phone sends one */
+@property (nonatomic, readonly) NSString *owner; /* the name the phone set, or a stand-in until it does */
 @property (nonatomic, readonly) NSString *initial;
 @property (nonatomic, readonly) NSString *title;
 @property (nonatomic, readonly) NSString *detail;
