@@ -22,6 +22,8 @@
   BOOL inMeeting;
   BOOL running;
   NSTimer *meetingTimer; /* fires when the next meeting starts or the block ends */
+  NSTimer *stayTimer;    /* fires when the page showing has stayed long enough untouched */
+  BOOL keyboardUp;
 }
 
 - (id)initWithPower:(KapsPower *)power services:(KapsCoreServices *)services;

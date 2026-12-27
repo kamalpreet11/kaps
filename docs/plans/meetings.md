@@ -28,6 +28,14 @@ On the iPod:
 - [x] The list is kept, so after a relaunch without Wi-Fi the badge and the amber screen are still right.
 - [x] A payload that can't be read, or with a version other than 1, changes nothing.
 
+Pages that change by themselves, and Glance on its side (added to this plan at the owner's word, 2026-12-27):
+
+- [x] Left alone, Kaps shows the wallpaper for 2 minutes, then Glance for 1 minute, and round again.
+- [ ] Any touch starts the wait again.
+- [x] Summon and System go back to the wallpaper after 2 minutes without a touch. The chat stays where it is.
+- [ ] Nothing changes by itself during a meeting, or while a city search or a keyboard is open.
+- [x] With the iPod on its side, Glance turns with it: the dial on the left, the owner's tile and the two clocks on the right. The city search stays upright.
+
 On the phone:
 
 - [x] The iPod screen has a "Meetings on the iPod" switch. Turning it on asks for calendar access. Every calendar counts until the owner chooses some in a picker with All, None, Cancel and Done, and the screen says when the list was last sent.
@@ -66,6 +74,7 @@ No titles, attendees or places leave the phone. The iPod works out the countdown
 
 - Unit, `meetings_test.c`: a good payload; unknown version, bad JSON, an event that ends before it starts, more than 32 events; the next meeting skips one in progress; a meeting is on from its start to just before its end; a block chains through touching and overlapping events; countdown texts for days, hours, minutes and under a minute; "at" texts for today and another day in both clock styles; stale after an hour; the tile's colours at 90, 60, 38, 15, 10, 5 and 0 minutes and with no meeting.
 - Unit, `summon_test.c`: the meeting screen's line in each summon state.
+- Unit, `nav_test.c`: how long each page stays and where Kaps goes after it, with and without Glance in the right slot.
 - Unit (phone, JVM): the filter's rule with a 24 hour window; the payload matches the iPod's; an empty list when off.
 - End to end *(owner)*: a calendar event a few minutes ahead shows on the tile, turns the screen amber when it starts and lets it go when it ends.
 
@@ -83,6 +92,6 @@ No titles, attendees or places leave the phone. The iPod works out the countdown
 
 ## Out of scope
 
-- Pages that change by themselves every minute: its own plan after this one.
+- Swipes that follow the iPod when it is on its side: they stay as they are when it is upright.
 - Meeting titles, a list of later meetings, and dismissing the amber screen on the iPod.
 - The knob and Glance's app.

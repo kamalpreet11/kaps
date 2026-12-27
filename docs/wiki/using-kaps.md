@@ -34,6 +34,8 @@ From Home, swipe to open a page, and swipe the opposite way or press Home to com
 
 While the owner is summoned, an orange banner says so at the top of every page.
 
+Left alone, Kaps changes pages by itself: the wallpaper for 2 minutes, then Glance for 1, and round again. Touching the screen starts the wait over, so a page you're using stays. Summon and System go back to the wallpaper after 2 minutes without a touch; the chat stays where it is. Nothing changes during a meeting or while you're typing.
+
 ## The Glance page
 
 Swipe left from Home. Swipe right or press Home to go back.
@@ -41,6 +43,8 @@ Swipe left from Home. Swipe right or press Home to go back.
 The top tile has your picture and name, as set in the Kaps phone app, with today's date. Once the phone app sends your meetings ([Summoning the owner](summoning.md#meetings-on-the-ipod)), the date gives way, whenever a meeting is within the next 24 hours, to a badge that counts down to it, such as "Next meeting in 2h 42m", with its start time under it. The tile is dark while the meeting is more than an hour away, warms toward amber inside the hour, is amber at 15 minutes and red for the last 5.
 
 The dial in the middle is your weather city's day. Midnight is at the top and noon at the bottom, and the ring is coloured like the sky: dark at night, orange at sunrise and sunset, blue in daylight. The red hand and the small time beside it show where the day is now. "SUNRISE" and "SUNSET" with their times are written along the lit part of the ring. The moon in the middle is shaded for tonight's phase, and the phase's name and how much of the moon is lit are written along the top. The dial's times are always in 24 hour style. It needs a weather city: choose one in Settings → Weather.
+
+Turn the iPod on its side and the page turns with it: the dial on the left, and your tile and the two clocks down the right.
 
 The two tiles at the bottom are world clocks. Tap one, type a city, tap Search and tap a match. The tile then shows that city's time, whether it is today, tomorrow or yesterday there, and how far it is from the iPod's time. Tap a clock again to change its city. The clocks follow the iPod's 24-Hour Time setting, and they keep working without Wi-Fi.
 
