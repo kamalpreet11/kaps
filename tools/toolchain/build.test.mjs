@@ -83,6 +83,16 @@ test("the app bundle carries a full-screen wallpaper image", toolchain, () => {
   assert.match(out, /pixelHeight: 480/);
 });
 
+test("the app bundle carries the home screen icon", toolchain, () => {
+  build();
+  const icon = join(APP, "Icon.png");
+  assert.ok(existsSync(icon), "build/Kaps.app/Icon.png is missing");
+  const out = run("sips", ["-g", "pixelWidth", "-g", "pixelHeight", icon]).stdout;
+  assert.match(out, /pixelWidth: 57/);
+  assert.match(out, /pixelHeight: 57/);
+  assert.equal(plist("CFBundleIconFile"), "Icon.png");
+});
+
 test("the app bundle carries the city wallpaper's layers, and the app links OpenGL ES to draw them", toolchain, () => {
   build();
   const city = join(APP, "wallpapers/city/portrait");

@@ -8,6 +8,8 @@
 	<string>Kaps</string>
 	<key>CFBundleExecutable</key>
 	<string>Kaps</string>
+	<key>CFBundleIconFile</key>
+	<string>Icon.png</string>
 	<key>CFBundleIdentifier</key>
 	<string>dev.kaps.app</string>
 	<key>CFBundleInfoDictionaryVersion</key>
@@ -28,6 +30,8 @@
 	<array>
 		<integer>1</integer>
 	</array>
+	<key>UIPrerenderedIcon</key>
+	<true/>
 	<key>UIStatusBarHidden</key>
 	<true/>
 </dict>

@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/logo.png" width="160" alt="The Kaps logo: an amber K with a spark on the screen of a small gadget">
+</p>
+
 # Kaps
 
 **Kaps is a mini desk agent that helps you with AI-powered, glanceable information.**

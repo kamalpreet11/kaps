@@ -4,6 +4,7 @@ covers:
   - Makefile
   - app/Info.plist
   - app/Wallpaper.png
+  - app/Icon.png
   - app/KapsScreenshot.*
   - lib/kaps/version.*
   - tools/kaps-notify/**
@@ -32,7 +33,7 @@ flowchart LR
 | Piece | Responsibility | Code |
 | --- | --- | --- |
 | Makefile | `doctor`, `sdk`, `toolchain`, `vendor`, `build`, `test`, `install`, `reload`, `uninstall`, `screenshot` and `clean` | `Makefile` |
-| Products | `Kaps.app` (the app with `Info.plist`, `Wallpaper.png`, `cacert.pem` and each wallpaper's own pictures, copied from `app/wallpapers/` as they are), `KapsTweak.dylib` and its filter, and the `kaps-notify` and `kaps-fetch` helpers. The app links the whole `lib/kaps/` library, Mbed TLS, and OpenGL ES and QuartzCore for the City wallpaper; the tweak links only `redirect.c`; `kaps-fetch` links the library | `Makefile`, `app/Info.plist` |
+| Products | `Kaps.app` (the app with `Info.plist`, its home screen icon `Icon.png` (the logo in `assets/logo.png` at 57 pixels), `Wallpaper.png`, `cacert.pem` and each wallpaper's own pictures, copied from `app/wallpapers/` as they are), `KapsTweak.dylib` and its filter, and the `kaps-notify` and `kaps-fetch` helpers. The app links the whole `lib/kaps/` library, Mbed TLS, and OpenGL ES and QuartzCore for the City wallpaper; the tweak links only `redirect.c`; `kaps-fetch` links the library | `Makefile`, `app/Info.plist` |
 | Version | `VERSION` in the `Makefile` (0.1.0), compiled in as `KAPS_VERSION`. It shows in Settings, in the launch log line `Kaps <version> started`, and in the `User-Agent` header | `lib/kaps/version.c` |
 | Pinned inputs | Mbed TLS 4.1.2 and the Mozilla CA bundle, fetched by `make vendor` and checked against SHA-256 sums in the `Makefile`; cctools-port at a pinned commit | `Makefile` |
 | `kaps-notify` | Posts a Darwin notification on the iPod; `make screenshot` uses it | `tools/kaps-notify/kaps-notify.c` |
