@@ -11,11 +11,11 @@ Anyone near the iPod can call you from it. They swipe right from Home, press you
 
 ## On the iPod
 
-Swipe right from Home. The page to the left of the wallpaper shows your picture, or the first letter of your name until you send one. Hold it and a ring fills around it. Letting go early cancels.
+Swipe right from Home. The page to the left of the wallpaper shows your picture in the middle of the screen, or the first letter of your name until you send one. "PRESS AND HOLD TO SUMMON" curves round the top of it, and your name sits on a plate at its lower edge. Hold the picture and a ring fills around it. A hold on the ring, the curved words or the name counts too, and letting go early cancels.
 
-The page says "Calling" for a moment, then "has been summoned". An orange banner says the same on every page of Kaps, and only your phone can take it down.
+The curved words turn amber and read "CALLING" with your name for a moment, then your name and "HAS BEEN SUMMONED", with "Waiting for an answer" at the bottom of the page. An orange banner says the same on every page of Kaps, and only your phone can take it down.
 
-"Couldn't reach" means the summon didn't get out within 10 seconds, and it won't be sent later. Hold again to retry.
+"COULDN'T REACH" means the summon didn't get out within 10 seconds, and it won't be sent later. Hold again to retry.
 
 ## On the phone
 

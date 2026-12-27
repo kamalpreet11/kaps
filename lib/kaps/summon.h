@@ -52,11 +52,10 @@ int kaps_summon_read_owner(const char *json, size_t len, char owner[KAPS_OWNER_S
 /* Whether bytes are a JPEG of an allowed size. */
 int kaps_summon_is_picture(const void *data, size_t len);
 
-/* The page's two lines and the banner. */
+/* The words that curve round the picture, which the view shows in capitals,
+ * and the quiet line at the bottom of the Summon page (empty at rest). */
 void kaps_summon_title(const kaps_summon *s, const char *owner, char *buf, size_t size);
 void kaps_summon_detail(const kaps_summon *s, char *buf, size_t size);
-/* The one line under the picture on the meeting screen. */
-void kaps_summon_meeting_line(const kaps_summon *s, const char *owner, char *buf, size_t size);
 /* The first character of the name, for the circle without a picture. */
 void kaps_summon_initial(const char *owner, char buf[8]);
 

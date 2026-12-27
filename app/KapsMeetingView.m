@@ -8,7 +8,7 @@
 
 #include "clock.h"
 
-#define SUMMON_HEIGHT 190
+#define SUMMON_HEIGHT 200
 
 static UIColor *ink(void) { return [UIColor colorWithRed:0.255f green:0.141f blue:0.008f alpha:1]; }
 

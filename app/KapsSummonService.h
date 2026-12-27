@@ -32,7 +32,6 @@ extern NSString *const KapsBrokerMessagePayload; /* NSData */
 @property (nonatomic, readonly) NSString *initial;
 @property (nonatomic, readonly) NSString *title;
 @property (nonatomic, readonly) NSString *detail;
-@property (nonatomic, readonly) NSString *meetingLine; /* the one line under the picture on the meeting screen */
 
 /* Calls the owner. Does nothing while a summon is active or on its way. */
 - (void)summonOwner;

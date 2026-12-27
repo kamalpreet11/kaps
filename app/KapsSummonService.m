@@ -103,11 +103,6 @@ static NSString *new_id(void) {
   return [NSString stringWithUTF8String:text];
 }
 
-- (NSString *)meetingLine {
-  char text[256];
-  kaps_summon_meeting_line(&summon, [owner UTF8String], text, sizeof text);
-  return [NSString stringWithUTF8String:text];
-}
 
 - (NSString *)initial {
   char text[8];
