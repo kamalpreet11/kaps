@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/logo.png" width="160" alt="The Kaps logo: an amber K with a spark on the screen of a small gadget">
+  <img src="docs/logo.png" width="128" alt="The Kaps logo: an amber K with a spark on the screen of a small gadget">
 </p>
 
 # Kaps
