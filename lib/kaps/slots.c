@@ -6,12 +6,13 @@
 static const kaps_app_info apps[] = {
     {"empty", "No app assigned"},
     {"summon", "Summon"},
+    {"glance", "Glance"},
 };
 
 #define APP_COUNT (sizeof apps / sizeof apps[0])
 
 kaps_slots kaps_slots_default(void) {
-  kaps_slots slots = {"summon", "empty"};
+  kaps_slots slots = {"summon", "glance"};
   return slots;
 }
 

@@ -31,7 +31,7 @@ static NSString *new_id(void) {
 
 @implementation KapsSummonService
 
-@synthesize picture;
+@synthesize picture, owner;
 
 - (id)initWithServices:(KapsCoreServices *)services stateDirectory:(NSString *)directory {
   if ((self = [super init])) {

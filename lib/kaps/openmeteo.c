@@ -206,3 +206,22 @@ size_t kaps_om_place_label(const kaps_place *p, char *buf, size_t size) {
   if (n < 0) return 0;
   return (size_t)n < size ? (size_t)n : (size ? size - 1 : 0);
 }
+
+int kaps_om_zone_url(kaps_buf *out, double latitude, double longitude) {
+  kaps_buf_printf(out, "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f&timezone=auto&forecast_days=1",
+                  latitude, longitude);
+  return out->failed ? -1 : 0;
+}
+
+int kaps_om_parse_zone(const char *json, size_t len, long *utc_offset, char *err, size_t err_size) {
+  kaps_json *root = open_reply(json, len, err, err_size);
+  if (root == NULL) return -1;
+  double offset = number(kaps_json_get(root, "utc_offset_seconds"));
+  kaps_json_free(root);
+  if (isnan(offset)) {
+    set_err(err, err_size, "bad reply: no time zone");
+    return -1;
+  }
+  *utc_offset = (long)offset;
+  return 0;
+}

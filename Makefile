@@ -77,7 +77,8 @@ LIB_MODULES := version redirect nav slots clock power brightness \
                buf json url neterr http tls https config services \
                weather_codes weather openmeteo forecast_text wallpapers city_scene \
                chat_queue chat_protocol chat_store \
-               mqtt websocket summon mqtt_session
+               mqtt websocket summon mqtt_session \
+               solar_dial world_clock
 LIB_SRC     := $(patsubst %,lib/kaps/%.c,$(LIB_MODULES))
 HOST_TESTS  := $(patsubst %,$(BUILD)/host/%_test,$(LIB_MODULES))
 
@@ -99,10 +100,14 @@ APP_SRC   := app/main.m app/KapsAppDelegate.m app/KapsShellController.m app/Kaps
              app/KapsNetworkService.m app/KapsNetworkController.m app/KapsWeatherService.m \
              app/KapsWeatherController.m app/KapsChatService.m app/KapsChatView.m \
              app/KapsSummonService.m app/KapsSummonLink.m app/KapsSummonView.m \
+             app/KapsGlanceService.m app/KapsGlanceView.m app/KapsSolarDialView.m app/KapsCityPicker.m \
              app/KapsWallpapers.m app/KapsCityWallpaper.m $(LIB_SRC)
 # Each wallpaper's own pictures, copied into the app as they are.
 WALLPAPER_FILES := $(shell find app/wallpapers -type f 2>/dev/null)
 APP_WALLPAPERS  := $(patsubst app/%,$(APP)/%,$(WALLPAPER_FILES))
+# The Glance page's pictures, copied the same way.
+GLANCE_FILES := $(shell find app/glance -type f 2>/dev/null)
+APP_GLANCE   := $(patsubst app/%,$(APP)/%,$(GLANCE_FILES))
 FETCH_SRC := tools/kaps-fetch/kaps-fetch.c $(LIB_SRC)
 TWEAK_SRC := tweak/KapsTweak.m lib/kaps/redirect.c
 APP_OBJ   := $(patsubst %,$(OBJ)/ios/%.o,$(APP_SRC))
@@ -113,7 +118,7 @@ FETCH_OBJ  := $(patsubst %,$(OBJ)/ios/%.o,$(FETCH_SRC))
 .PHONY: build doctor sdk toolchain vendor test install reload uninstall screenshot clean dev-marker companion-test companion-install
 .DEFAULT_GOAL := build
 
-build: vendor doctor $(APP)/Kaps dev-marker $(APP)/Info.plist $(APP)/Wallpaper.png $(APP_WALLPAPERS) $(APP)/cacert.pem $(TWEAK) $(FILTER) \
+build: vendor doctor $(APP)/Kaps dev-marker $(APP)/Info.plist $(APP)/Wallpaper.png $(APP_WALLPAPERS) $(APP_GLANCE) $(APP)/cacert.pem $(TWEAK) $(FILTER) \
        $(NOTIFY) $(FETCH)
 
 # --- iPod (armv6) -------------------------------------------------------
@@ -139,6 +144,10 @@ $(APP)/Kaps: $(APP_OBJ) $(MBED_IOS_OBJ)
 	echo "built   $@"
 
 $(APP)/wallpapers/%: app/wallpapers/%
+	mkdir -p $(dir $@)
+	cp $< $@
+
+$(APP)/glance/%: app/glance/%
 	mkdir -p $(dir $@)
 	cp $< $@
 

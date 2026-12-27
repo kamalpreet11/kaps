@@ -85,11 +85,15 @@ typedef struct {
 /* Each returns 0, or -1 if memory ran out. */
 int kaps_om_geocode_url(kaps_buf *out, const char *name);
 int kaps_om_forecast_url(kaps_buf *out, double latitude, double longitude);
+/* Asks only for a place's time zone, for a world clock. */
+int kaps_om_zone_url(kaps_buf *out, double latitude, double longitude);
 
 /* Each returns 0, or -1 with the reason in `err` (Open-Meteo's own reason for
  * an error reply). On -1, `out` may be partly written: parse into a scratch copy. */
 int kaps_om_parse_places(const char *json, size_t len, kaps_places *out, char *err, size_t err_size);
 int kaps_om_parse_forecast(const char *json, size_t len, kaps_forecast *out, char *err, size_t err_size);
+/* The zone's UTC offset in seconds, from any forecast reply. */
+int kaps_om_parse_zone(const char *json, size_t len, long *utc_offset, char *err, size_t err_size);
 
 /* "Springfield, Missouri, United States", skipping empty or repeated parts. */
 size_t kaps_om_place_label(const kaps_place *place, char *buf, size_t size);
