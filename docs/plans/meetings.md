@@ -1,7 +1,7 @@
 ---
 # status: created while the work is live; implemented once every acceptance criterion is ticked;
 # superseded (with superseded_by: <plan>) or rejected (with rejected_reason: <one sentence>) if it is dropped.
-status: created
+status: implemented
 branch: feat/meetings
 tests: affected
 ---
@@ -23,23 +23,23 @@ On the iPod:
 - [x] The tile is dark while the meeting is an hour or more away, warms toward amber inside the hour, is amber at 15 minutes and red from 5 minutes. The colour moves a little each minute, and the text, badge and ring stay readable on it.
 - [x] When the list is more than an hour old, the line under the badge says "not updated".
 - [x] While a meeting is on, an amber screen covers every page: the time with seconds, "In Meeting", "Back at" and when the block ends. Meetings that touch or overlap count as one block.
-- [ ] On the amber screen, swipes and the Home button do nothing. When the block ends, the page underneath is where it was.
-- [ ] The amber screen carries the owner's picture, with the Summon page's curved words round it and the name on a plate. Holding it for a second summons.
+- [x] On the amber screen, swipes and the Home button do nothing. When the block ends, the page underneath is where it was.
+- [x] The amber screen carries the owner's picture, with the Summon page's curved words round it and the name on a plate. Holding it for a second summons.
 - [x] The list is kept, so after a relaunch without Wi-Fi the badge and the amber screen are still right.
 - [x] A payload that can't be read, or with a version other than 1, changes nothing.
 
 Pages that change by themselves, and Glance on its side (added to this plan at the owner's word, 2026-12-27):
 
 - [x] Left alone, Kaps shows the wallpaper for 2 minutes, then Glance for 1 minute, and round again.
-- [ ] Any touch starts the wait again.
+- [x] Any touch starts the wait again.
 - [x] Summon and System go back to the wallpaper after 2 minutes without a touch. The chat stays where it is.
-- [ ] Nothing changes by itself during a meeting, or while a city search or a keyboard is open.
+- [x] Nothing changes by itself during a meeting, or while a city search or a keyboard is open.
 - [x] With the iPod on its side, Glance turns with it: the dial on the left, the owner's tile and the two clocks on the right. The city search stays upright.
 
 The Summon page and the meeting screen's hold (added to this plan at the owner's word, 2026-12-27):
 
 - [x] On the Summon page the picture sits in the middle of the screen, with "PRESS AND HOLD TO SUMMON" curved round its top and the owner's name on a plate at its lower edge.
-- [ ] The hold answers on the picture, the ring, the curved words and the name, so nobody has to guess what to press.
+- [x] The hold answers on the picture, the ring, the curved words and the name, so nobody has to guess what to press.
 - [x] After a hold the curved words read "CALLING <NAME>", then "<NAME> HAS BEEN SUMMONED" with "Waiting for an answer" at the bottom of the page. When the phone can't be reached they read "COULDN'T REACH <NAME>" with "Try again." at the bottom.
 - [x] The lower part of the meeting screen has the same curved words and name plate in the amber screen's dark ink, without the line at the bottom.
 
