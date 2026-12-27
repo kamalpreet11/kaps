@@ -5,6 +5,7 @@ covers:
   - lib/kaps/tests/fixture.h
   - tools/net/**
   - tools/toolchain/**
+  - tools/logo/**
 ---
 
 # Running tests
@@ -24,6 +25,7 @@ node --test "tools/**/*.test.mjs" && node tools/privacy-scan/scan.mjs && make -s
 | MQTT | `tools/net/mqtt.test.mjs` | The MQTT session, through the Mac's `kaps-mqtt`, against a small broker written in the test |
 | Phone app | `companion/app/src/test/` | The messages, the summon rule, when a summon rings, the picture's size and framing, and the setup file |
 | Build | `tools/toolchain/build.test.mjs` | The armv6 build, the `Makefile` and what git ignores |
+| Logo | `tools/logo/logo.test.mjs` | That the logo in `assets/logo.png` is square and opens the README, the iPod's icon is 57 pixels and named in `Info.plist`, and the phone app's launcher icon is the logo |
 | Privacy | `tools/privacy-scan/` | That nothing personal would be committed |
 
 `make test` compiles the shared C library in `lib/kaps/` and its tests in `lib/kaps/tests/` for the Mac and runs them. Each module `lib/kaps/<module>.c` has its tests in `lib/kaps/tests/<module>_test.c`, built as a program of its own with the small harness in `check.h`. Each test prints `ok` or `FAIL` with its name. Tests that read a server's reply load recorded replies from `lib/kaps/tests/fixtures/` with `fixture.h`, so they never touch the network: an Open-Meteo forecast for Tokyo and a city search for Springfield. Record new ones for well-known places, never your own.
@@ -31,7 +33,7 @@ node --test "tools/**/*.test.mjs" && node tools/privacy-scan/scan.mjs && make -s
 `tools/toolchain/build.test.mjs` has two kinds of test:
 
 - **Always run:** `make doctor` reports a missing SDK and missing Mbed TLS, git ignores `build/`, `*.ipsw`, `toolchain.local.mk`, the SDK folder and the fetched sources, `make install` and `make screenshot` do the right things in a dry run, Mbed TLS and the CA bundle are pinned by version and checksum, and every `lib/kaps` module has a test.
-- **Need the toolchain:** `make build` and its result: an armv6 executable with minimum iOS 4.2, a code signature, a valid `Info.plist`, the wallpaper and CA bundle in the app, Mbed TLS linked, the tweak and its SpringBoard filter, signed armv6 `kaps-notify` and `kaps-fetch`, and the screenshot listener in `DEV=1` builds only. These are skipped, with a reason, when either the SDK or the linker in `tools/sdk/` is missing. [Building and installing Kaps](building-and-installing.md) sets them up.
+- **Need the toolchain:** `make build` and its result: an armv6 executable with minimum iOS 4.2, a code signature, a valid `Info.plist`, the home screen icon, the wallpaper and CA bundle in the app, Mbed TLS linked, the tweak and its SpringBoard filter, signed armv6 `kaps-notify` and `kaps-fetch`, and the screenshot listener in `DEV=1` builds only. These are skipped, with a reason, when either the SDK or the linker in `tools/sdk/` is missing. [Building and installing Kaps](building-and-installing.md) sets them up.
 
 `tools/net/tls.test.mjs` builds `build/host/kaps-fetch`, makes its certificates with `openssl` for each run, and starts TLS servers on `127.0.0.1`: TLS 1.2 and 1.3, an untrusted CA, a wrong host name, an expired certificate, a TLS 1.1-only server, a required client certificate (sent, missing, and unreadable files), a GET with `Content-Length`, a POST with a chunked reply, and a server that never answers. It needs OpenSSL 3.4 or newer (`brew install openssl`).
 

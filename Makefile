@@ -119,7 +119,7 @@ FETCH_OBJ  := $(patsubst %,$(OBJ)/ios/%.o,$(FETCH_SRC))
 .PHONY: build doctor sdk toolchain vendor test install reload uninstall screenshot clean dev-marker companion-test companion-install
 .DEFAULT_GOAL := build
 
-build: vendor doctor $(APP)/Kaps dev-marker $(APP)/Info.plist $(APP)/Wallpaper.png $(APP_WALLPAPERS) $(APP_GLANCE) $(APP)/cacert.pem $(TWEAK) $(FILTER) \
+build: vendor doctor $(APP)/Kaps dev-marker $(APP)/Info.plist $(APP)/Icon.png $(APP)/Wallpaper.png $(APP_WALLPAPERS) $(APP_GLANCE) $(APP)/cacert.pem $(TWEAK) $(FILTER) \
        $(NOTIFY) $(FETCH)
 
 # --- iPod (armv6) -------------------------------------------------------
@@ -156,6 +156,11 @@ $(APP)/Info.plist: app/Info.plist Makefile
 	mkdir -p $(dir $@)
 	sed 's/@VERSION@/$(VERSION)/g' $< > $@
 	plutil -lint -s $@
+
+# The home screen icon: the logo from assets/logo.png at 57 pixels.
+$(APP)/Icon.png: app/Icon.png
+	mkdir -p $(dir $@)
+	cp $< $@
 
 $(APP)/Wallpaper.png: app/Wallpaper.png
 	mkdir -p $(dir $@)
