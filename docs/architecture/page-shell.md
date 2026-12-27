@@ -30,7 +30,7 @@ flowchart TB
 | Piece | Responsibility | Code |
 | --- | --- | --- |
 | Shell | Holds Home, builds pages on first use, slides them in and out over Home in 0.3 seconds, and ignores swipes while a page is moving | `app/KapsShellController.m` |
-| Navigation rule | Which page a swipe or the Home button leads to, and the edge each page slides in from | `lib/kaps/nav.c` |
+| Navigation rule | Which page a swipe or the Home button leads to, the edge each page slides in from, how long a page stays untouched and where Kaps goes then | `lib/kaps/nav.c` |
 | Home | The wallpaper at the back, the time and date on top, redrawn just after each minute starts, on a significant time change and on a locale change | `app/KapsHomeView.m`, `lib/kaps/clock.c` |
 | App slots | The app id in each side slot, and the registry of apps | `lib/kaps/slots.c`, `app/KapsAppPages.m` |
 | Input | The chat with the agent | `app/KapsChatView.m` ([The chat with the agent](agent-chat.md)) |
@@ -57,6 +57,14 @@ Each slot holds an app id. The left one starts as `summon` and the right one as 
 ### The banner
 
 While a summon is active, an orange banner 32 points high lies across the top of the screen, above every page. Home and Summon have room for it. System, Chat and the right slot start below it, so their title bars and swipes stay in reach, and Glance lays its tiles out again in the shorter space. When it comes or goes with one of those open, the page moves with it. It is drawn upright, also when City has turned to landscape.
+
+### Pages that change by themselves
+
+Left alone, Kaps moves between Home and Glance: Home stays 2 minutes and Glance 1. Two minutes on Home is long enough to see the wallpaper's train leave and the next one arrive, since one leaves as each minute turns. Summon and System go back to Home after 2 minutes without a touch, so the iPod never rests on a page someone walked away from. The chat is never left, because an answer may be on its way. Without Glance in the right slot, Home stays put.
+
+`kaps_nav_stay` gives a page's stay in seconds and `kaps_nav_after_stay` the page that follows. The shell keeps one timer for the page showing and starts it again on every move and on every touch: its swipe recognizers are asked about each touch on any page, and that question is where the timer restarts. When the timer ends during a meeting, a slide, with a keyboard up or with Glance's city search open, the shell waits a full stay again. Nothing moves while the iPod is locked, and the wait starts fresh when it wakes.
+
+In developer builds `kaps-notify dev.kaps.stay 6` makes every stay 6 seconds, and `0` puts the real ones back.
 
 ### The meeting screen
 

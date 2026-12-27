@@ -3,6 +3,7 @@
 #import "KapsAppPages.h"
 #import "KapsChatView.h"
 #import "KapsGlanceService.h"
+#import "KapsGlanceView.h"
 #import "KapsHomeView.h"
 #import "KapsMeetingView.h"
 #import "KapsServices.h"
@@ -42,6 +43,7 @@ static CGRect offscreen_frame(kaps_page page, CGRect frame, CGRect bounds) {
 - (void)moveTo:(kaps_page)next animated:(BOOL)animated;
 - (void)refreshBanner;
 - (void)refreshMeeting;
+- (void)restartStay;
 @end
 
 @implementation KapsShellController
@@ -66,6 +68,7 @@ static CGRect offscreen_frame(kaps_page page, CGRect frame, CGRect bounds) {
   [[NSNotificationCenter defaultCenter] removeObserver:self];
   [banner release];
   [meetingTimer invalidate];
+  [stayTimer invalidate];
   [meetingView release];
   [super dealloc];
 }
@@ -105,9 +108,57 @@ static CGRect offscreen_frame(kaps_page page, CGRect frame, CGRect bounds) {
   [self refreshBanner];
   [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(refreshMeeting) name:KapsServiceDidChangeNotification object:[services serviceWithId:@"glance"]];
   [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(refreshMeeting) name:UIApplicationSignificantTimeChangeNotification object:nil];
+  [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(keyboardCame) name:UIKeyboardDidShowNotification object:nil];
+  [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(keyboardWent) name:UIKeyboardWillHideNotification object:nil];
 #ifdef KAPS_DEV
   [self listenForDeveloper];
 #endif
+}
+
+#pragma mark Pages that change by themselves
+
+#ifdef KAPS_DEV
+static long dev_stay = 0; /* `kaps-notify dev.kaps.stay 5` makes every stay 5 seconds; 0 puts the real ones back */
+#endif
+
+- (int)glanceInRightSlot {
+  return strcmp(kaps_slot_app(&slots, KAPS_SLOT_RIGHT)->id, "glance") == 0;
+}
+
+/* Starts the wait on the page showing. When it ends untouched, Kaps moves by
+ * itself: between Home and Glance, and back to Home from a page someone
+ * walked away from (lib/kaps/nav.c). Every touch and every move starts it again. */
+- (void)restartStay {
+  [stayTimer invalidate];
+  stayTimer = nil;
+  if (!running) return;
+  long stay = kaps_nav_stay(current, [self glanceInRightSlot]);
+#ifdef KAPS_DEV
+  if (stay > 0 && dev_stay > 0) stay = dev_stay;
+#endif
+  if (stay <= 0) return;
+  stayTimer = [NSTimer scheduledTimerWithTimeInterval:stay target:self selector:@selector(stayEnded) userInfo:nil repeats:NO];
+}
+
+- (void)stayEnded {
+  stayTimer = nil;
+  /* Not during a meeting, a slide, or while someone types or picks a city: wait again. */
+  UIView *page = [self viewForPage:current];
+  BOOL busy = [page respondsToSelector:@selector(busy)] && [(KapsGlanceView *)page busy];
+  if (inMeeting || moving || keyboardUp || busy) {
+    [self restartStay];
+    return;
+  }
+  [self moveTo:kaps_nav_after_stay(current, [self glanceInRightSlot]) animated:YES];
+}
+
+- (void)keyboardCame {
+  keyboardUp = YES;
+}
+
+- (void)keyboardWent {
+  keyboardUp = NO;
+  [self restartStay];
 }
 
 /* Shows the meeting screen while a meeting is on and takes it away when the
@@ -138,6 +189,7 @@ static CGRect offscreen_frame(kaps_page page, CGRect frame, CGRect bounds) {
           completion:^(BOOL finished) {
             if (!inMeeting) [leaving removeFromSuperview];
           }];
+      [self restartStay];
     }
   }
   long change = kaps_meetings_next_change(glance.meetings, now);
@@ -183,6 +235,12 @@ static CGRect offscreen_frame(kaps_page page, CGRect frame, CGRect bounds) {
       if (page <= KAPS_PAGE_SLOT_RIGHT) [self moveTo:(kaps_page)page animated:YES];
     });
   });
+  notify_register_dispatch("dev.kaps.stay", &token, dispatch_get_main_queue(), ^(int t) {
+    uint64_t seconds = 0;
+    notify_get_state(t, &seconds);
+    dev_stay = (long)seconds;
+    [self restartStay];
+  });
   notify_register_dispatch("dev.kaps.summon", &token, dispatch_get_main_queue(), ^(int t) {
     [(KapsSummonService *)[services serviceWithId:@"summon"] summonOwner];
   });
@@ -214,6 +272,7 @@ static CGRect offscreen_frame(kaps_page page, CGRect frame, CGRect bounds) {
 
 /* The chat scrolls, so a swipe there counts only on its title bar. */
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)recognizer shouldReceiveTouch:(UITouch *)touch {
+  [self restartStay]; /* every touch on any page comes past here */
   if (inMeeting) return NO; /* the meeting screen holds the pages still */
   if (current != KAPS_PAGE_INPUT) return YES;
   KapsChatView *chat = (KapsChatView *)[self viewForPage:KAPS_PAGE_INPUT];
@@ -234,6 +293,7 @@ static CGRect offscreen_frame(kaps_page page, CGRect frame, CGRect bounds) {
   CGRect bounds = self.view.bounds;
   kaps_page leaving = current;
   current = next;
+  [self restartStay];
 
   if (next == KAPS_PAGE_HOME) {
     /* Slide the side page back out past its edge. */
@@ -267,6 +327,7 @@ static CGRect offscreen_frame(kaps_page page, CGRect frame, CGRect bounds) {
   [self view];
   [home setClockRunning:nowRunning];
   running = nowRunning;
+  [self restartStay];
   [self refreshMeeting]; /* a meeting may have started or ended while the iPod slept */
 }
 

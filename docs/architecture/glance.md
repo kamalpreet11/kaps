@@ -49,9 +49,11 @@ flowchart LR
 
 ### Layout
 
-The page is 320 points wide with 8 points between tiles. The owner's tile is 100 points high, the dial's tile 244 with a 236 point dial in it, and the two clocks share what is left. When a summon banner takes 32 points from the top, the owner's tile drops to 84 and the clocks take the rest.
+The page is 320 points wide with 8 points between tiles. The owner's tile is 100 points high, the dial's tile 244 with a 236 point dial in it, and the two clocks share what is left. When a summon banner takes 32 points from the top, the owner's tile drops to 84 and the clocks take the rest. Each tile paints its own rounded corners (`KapsGlanceTile`). Rounded by its layer, a tile comes out with one edge half see-through on this iPod, and the screen shows that edge as a stripe.
 
-The owner's tile shows the picture in a circle, or the name's first letter when the phone hasn't sent one, with the name beside it. Under the name is today's date, or the next meeting when there is one.
+With the iPod on its side the page turns with it, as the City wallpaper does: the view reads the device's orientation, turns the view that holds the tiles a quarter turn, and lays it out 480 points wide. The dial's tile takes the left 244 points, and the owner's tile and the two clocks share the right in three equal rows. Lying flat keeps the last way up. The city search isn't turned, because the keyboard only comes up upright.
+
+The owner's tile shows the picture in a circle, or the name's first letter when the phone hasn't sent one, with the name beside it. Under the name is today's date, or the next meeting when there is one. The view draws the picture once at the circle's size, halving it until it is close, because the screen scales a picture several times too big into a jagged one. On its side the circle is 56 points and the badge's words are 12 points instead of 13.
 
 ### Meetings
 
@@ -90,7 +92,7 @@ The offset comes from Open-Meteo, because iOS 4.2.1 carries time zone rules from
 
 ### Developer builds
 
-`kaps-notify dev.kaps.page 4` opens the page. `kaps-notify dev.kaps.meeting 38` stands in for the phone with one half-hour meeting 38 minutes away; `0` is a meeting that is on for two more minutes and `9999` an empty list. `kaps-notify dev.kaps.clock 0` (or `1`) opens that clock's city search, looks up a fixed city and takes the first match six seconds after the matches show, which stands in for the typing and the tap.
+`kaps-notify dev.kaps.page 4` opens the page. `kaps-notify dev.kaps.city.turn 1` turns it on its side with the wallpaper (`2` the other way, `3` upright). `kaps-notify dev.kaps.meeting 38` stands in for the phone with one half-hour meeting 38 minutes away; `0` is a meeting that is on for two more minutes and `9999` an empty list. `kaps-notify dev.kaps.clock 0` (or `1`) opens that clock's city search, looks up a fixed city and takes the first match six seconds after the matches show, which stands in for the typing and the tap.
 
 ## Data
 

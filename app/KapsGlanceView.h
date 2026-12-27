@@ -2,9 +2,9 @@
 
 #import "KapsGlanceService.h"
 
-@class CAGradientLayer;
 @class KapsCityPicker;
 @class KapsCoreServices;
+@class KapsGlanceTile;
 @class KapsSolarDialView;
 @class KapsSummonService;
 @class KapsWeatherService;
@@ -19,20 +19,25 @@
   KapsWeatherService *weather;
   KapsGlanceService *glance;
 
-  UIView *ownerTile;
+  UIView *content; /* every tile; turned when the iPod is on its side */
+  int turn;        /* 0 upright, 1 with the Home button on the right, -1 on the left */
+
+  KapsGlanceTile *ownerTile;
   UIImageView *pictureView;
+  UIImage *smallPicture; /* the picture drawn at the circle's size */
+  UIImage *smallSource;  /* the full picture it was drawn from */
+  CGFloat smallSide;
   UILabel *initialLabel;
   UILabel *nameLabel;
   UILabel *dateLabel;  /* today's date, or "at 2:00 PM" under the badge */
   UILabel *badgeLabel; /* "Next meeting in 2h 42m", on a pill */
-  CAGradientLayer *ownerGradient;
   BOOL hasBadge;
 
-  UIView *dialTile;
+  KapsGlanceTile *dialTile;
   KapsSolarDialView *dial;
   UILabel *dialMessage;
 
-  UIControl *clockTiles[KAPS_GLANCE_CLOCKS];
+  KapsGlanceTile *clockTiles[KAPS_GLANCE_CLOCKS];
   UILabel *cityLabels[KAPS_GLANCE_CLOCKS];
   UILabel *timeLabels[KAPS_GLANCE_CLOCKS];
   UILabel *suffixLabels[KAPS_GLANCE_CLOCKS]; /* "PM" */
@@ -44,5 +49,8 @@
 }
 
 - (id)initWithFrame:(CGRect)frame services:(KapsCoreServices *)services;
+
+/* A city search is open: the shell leaves the page alone meanwhile. */
+- (BOOL)busy;
 
 @end

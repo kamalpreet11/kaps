@@ -33,3 +33,19 @@ kaps_edge kaps_nav_edge(kaps_page page) {
   }
   return KAPS_EDGE_NONE;
 }
+
+long kaps_nav_stay(kaps_page page, int glance_right) {
+  switch (page) {
+    case KAPS_PAGE_HOME: return glance_right ? KAPS_NAV_STAY_HOME : 0;
+    case KAPS_PAGE_SLOT_RIGHT: return glance_right ? KAPS_NAV_STAY_GLANCE : KAPS_NAV_STAY_IDLE;
+    case KAPS_PAGE_SLOT_LEFT:
+    case KAPS_PAGE_SYSTEM: return KAPS_NAV_STAY_IDLE;
+    case KAPS_PAGE_INPUT: break; /* an answer may be on its way */
+  }
+  return 0;
+}
+
+kaps_page kaps_nav_after_stay(kaps_page page, int glance_right) {
+  if (kaps_nav_stay(page, glance_right) == 0) return page;
+  return page == KAPS_PAGE_HOME ? KAPS_PAGE_SLOT_RIGHT : KAPS_PAGE_HOME;
+}

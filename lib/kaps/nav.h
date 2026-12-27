@@ -21,6 +21,18 @@ kaps_page kaps_nav_swipe(kaps_page current, kaps_swipe swipe);
 /* The page to show after the Home button. */
 kaps_page kaps_nav_home(kaps_page current);
 
+/* Left alone, Kaps moves by itself: between Home and Glance, and back to Home
+ * from a page someone walked away from. `glance_right` says Glance is in the
+ * right slot. */
+#define KAPS_NAV_STAY_HOME 120   /* seconds: long enough to see a train leave and the next arrive */
+#define KAPS_NAV_STAY_GLANCE 60
+#define KAPS_NAV_STAY_IDLE 120
+
+/* Seconds a page stays with no touch before Kaps moves: 0 for a page it never leaves. */
+long kaps_nav_stay(kaps_page page, int glance_right);
+/* The page Kaps goes to then; the same page if it never leaves. */
+kaps_page kaps_nav_after_stay(kaps_page page, int glance_right);
+
 /* The screen edge a page slides in from. */
 kaps_edge kaps_nav_edge(kaps_page page);
 
