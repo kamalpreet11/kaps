@@ -70,7 +70,7 @@ The app is in `companion/`, as `dev.kaps.companion`, for Android 11 and newer. I
 | --- | --- | --- |
 | Topics and rule | The payloads, and what the broker has said about the iPod | `Ipod.kt` |
 | Alerts | When a summon rings, comes back quietly or goes | `Alerts.kt` |
-| Broker | The connection, held while the service runs | `Broker.kt` |
+| Broker | The connection, and when to stop trying | `Broker.kt` |
 | Service | Runs in the foreground from boot and shows the notifications | `KapsService.kt` |
 | Picture | Framing, and a JPEG small enough for the iPod | `Picture.kt` |
 | Meetings | Which calendar rows count, and the list to send | `Meetings.kt` |
@@ -81,7 +81,9 @@ The app is in `companion/`, as `dev.kaps.companion`, for Android 11 and newer. I
 - **Ringing.** A summon rings once per id. The app remembers the last id that rang, so after a restart an unanswered summon comes back without sound.
 - **Clearing.** The notification and the summon stay until the broker has the clear. If that fails, both say so.
 - **Meetings.** With "Meetings on the iPod" on and calendar access given, the app sends the list when the switch changes, on every new connection, two seconds after the calendar last changed, and from the nine-minute alarm when the list changed or the last one is 15 minutes old. The owner chooses the calendars in a picker that saves on Done; the choice is kept as the set of chosen calendars, or as nothing at all when every one is ticked, so a calendar added later counts only in that case. A meeting is in a chosen calendar, not all-day, not declined, not cancelled, not marked free, ends after now and starts within 24 hours; at most 32 go, soonest first. Turning the switch off sends an empty list, on the next connection if the phone is offline.
-- **Sleeping.** A sleeping phone can't ping every few seconds, so its keep-alive is 20 minutes. An alarm wakes the phone about every 9 minutes, the most Android allows then, and asks the broker something. A connection that doesn't answer within 8 seconds is made again. A change of network checks it too.
+- **Connecting.** The app makes one attempt when it starts. If that fails, or a working connection drops while the phone's network stays the same, it stops there: neither the alarm nor a new network starts another attempt. A "Kaps can't reach the broker" notification opens Devices, where **Reconnect** makes one more. Importing a setup file or restarting the app also makes one.
+- **Changing networks.** A phone without internet waits without a notification and makes one attempt when Android has checked that a network works. A connection lost because the phone moved to another network gets one attempt on the new one. After a drop the app waits 3 seconds before deciding which it was, since Android can report the change late.
+- **Sleeping.** A sleeping phone can't ping every few seconds, so its keep-alive is 20 minutes. An alarm wakes the phone about every 9 minutes, the most Android allows then, and asks the broker something. A connection that doesn't answer within 8 seconds is dropped, and the rules above decide what follows. A change of network checks it too.
 
 ## Data
 

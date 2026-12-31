@@ -23,7 +23,7 @@ node --test "tools/**/*.test.mjs" && node tools/privacy-scan/scan.mjs && make -s
 | C library | `lib/kaps/tests/` | All the logic shared with the iPod, one test program per module: version, redirect rule, navigation, slots, clock, power, brightness, buffers, URLs, HTTP, network errors, JSON, TLS rules, HTTPS, config, services, Open-Meteo replies, weather rules, weather codes, the City wallpaper's words, wallpapers, the chat, MQTT packets, WebSocket frames and the summon rule |
 | TLS | `tools/net/tls.test.mjs` | The real TLS stack, through the Mac's `kaps-fetch`, against local test servers |
 | MQTT | `tools/net/mqtt.test.mjs` | The MQTT session, through the Mac's `kaps-mqtt`, against a small broker written in the test |
-| Phone app | `companion/app/src/test/` | The messages, the summon rule, when a summon rings, the picture's size and framing, and the setup file |
+| Phone app | `companion/app/src/test/` | The messages, the summon rule, when a summon rings, when the app stops trying to connect, the picture's size and framing, and the setup file |
 | Build | `tools/toolchain/build.test.mjs` | The armv6 build, the `Makefile` and what git ignores |
 | Logo | `tools/logo/logo.test.mjs` | That the logo in `assets/logo.png` is a square picture with a transparent background and opens the README, the iPod's icon is 57 pixels and named in `Info.plist`, and the phone app's launcher icon is the logo |
 | Privacy | `tools/privacy-scan/` | That nothing personal would be committed |

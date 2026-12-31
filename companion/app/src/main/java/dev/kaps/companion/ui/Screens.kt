@@ -127,6 +127,7 @@ private fun status(ipod: Ipod, link: Link) = when {
     link == Link.NOT_SET_UP -> "Not set up"
     link == Link.CONNECTING -> "Connecting"
     link == Link.OFFLINE -> "This phone is offline"
+    link == Link.FAILED -> "Not connected"
     ipod.online == true -> "Online"
     ipod.online == false -> "Offline or locked"
     else -> "Not heard from yet"
@@ -140,6 +141,7 @@ private fun Devices(ipod: Ipod, link: Link, app: KapsApp, open: (Screen) -> Unit
         Text("It holds the broker login and this phone's certificate.", style = Type.small, color = Ink.Muted)
         ImportButton(app)
     }
+    ReconnectCard(link, app)
     ipod.active?.let { SummonCard(it, app) }
     Card(Modifier.clip(CardShape).clickable { open(Screen.IPOD) }) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -151,6 +153,22 @@ private fun Devices(ipod: Ipod, link: Link, app: KapsApp, open: (Screen) -> Unit
         }
     }
     Permissions()
+}
+
+/** After a failure Kaps waits for the owner. The card stays through the attempt it starts, so it doesn't blink. */
+@Composable
+private fun ReconnectCard(link: Link, app: KapsApp) {
+    var tapped by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(link) { if (link != Link.CONNECTING && link != Link.FAILED) tapped = false }
+    val trying = link == Link.CONNECTING && tapped
+    if (link == Link.FAILED || link == Link.OFFLINE || trying) Card {
+        Text(if (link == Link.OFFLINE) "This phone is offline" else "Kaps can't reach the broker", style = Type.name, color = Ink.Text)
+        Text(
+            if (link == Link.OFFLINE) "Kaps connects when the internet is back." else "Summons and meetings won't get through until you reconnect.",
+            style = Type.small, color = Ink.Muted,
+        )
+        Pill(if (trying) "Connecting" else "Reconnect", enabled = !trying, fill = Ink.Cyan, onClick = { tapped = true; app.broker.reconnect() })
+    }
 }
 
 @Composable
@@ -382,7 +400,7 @@ private fun ImportButton(app: KapsApp) {
                 val text = withContext(Dispatchers.IO) { context.contentResolver.openInputStream(uri)!!.use { String(it.readNBytes(65536)) } }
                 Setup.parse(text)
                 app.store.saveSetup(text)
-                app.broker.restart()
+                app.broker.reconnect()
             }.onSuccess { app.messages.tryEmit("Set up. You can delete the file from this phone now.") }
                 .onFailure { app.messages.tryEmit(if (it is IllegalArgumentException) "${it.message}." else "That file couldn't be read.") }
         }
@@ -400,7 +418,8 @@ private fun SettingsScreen(link: Link, app: KapsApp, back: () -> Unit) {
             Link.NOT_SET_UP -> "Not set up"
             Link.CONNECTING -> "Connecting"
             Link.CONNECTED -> "Connected"
-            Link.OFFLINE -> "Not connected. Kaps keeps trying."
+            Link.OFFLINE -> "This phone is offline"
+            Link.FAILED -> "Not connected"
         }, style = Type.meta, color = if (link == Link.CONNECTED) Ink.Cyan else Ink.Muted)
         if (setup != null) {
             Text("${setup.user} at ${setup.host}", style = Type.small, color = Ink.Muted)

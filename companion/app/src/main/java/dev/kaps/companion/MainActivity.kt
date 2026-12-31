@@ -35,13 +35,13 @@ class MainActivity : ComponentActivity() {
         outState.putString(SCREEN, screen.value.name)
     }
 
-    /** The summon notification opens the iPod's screen. */
+    /** A notification opens its own screen. */
     private fun follow(intent: Intent) {
-        if (intent.getBooleanExtra(IPOD, false)) screen.value = Screen.IPOD
+        intent.getStringExtra(OPEN)?.let { screen.value = Screen.valueOf(it) }
     }
 
     companion object {
-        const val IPOD = "ipod"
+        const val OPEN = "open"
         private const val SCREEN = "screen"
     }
 }

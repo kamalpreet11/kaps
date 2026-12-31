@@ -17,6 +17,9 @@ android {
 
     buildFeatures { compose = true }
 
+    // The broker logs; on the Mac those calls do nothing.
+    testOptions { unitTests.isReturnDefaultValues = true }
+
     // Install for the phone's own user only. Without this adb installs for every
     // user, and a phone with a work profile, Secure Folder or dual apps shows the
     // app twice.
