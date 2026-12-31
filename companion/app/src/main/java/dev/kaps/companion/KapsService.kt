@@ -14,6 +14,7 @@ import android.content.pm.ServiceInfo
 import android.database.ContentObserver
 import android.net.ConnectivityManager
 import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.SystemClock
 import android.provider.CalendarContract
@@ -21,6 +22,7 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
+import dev.kaps.companion.ui.Screen
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -33,7 +35,18 @@ import kotlinx.coroutines.withTimeoutOrNull
 class KapsService : LifecycleService() {
     private val app get() = application as KapsApp
     private val network = object : ConnectivityManager.NetworkCallback() {
-        override fun onAvailable(network: Network) { app.scope.launch { app.broker.check() } }
+        private var current: Long? = null
+        // Joining a network comes before the internet works on it, so it counts once Android has tried it.
+        override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+            if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) use(network.networkHandle)
+        }
+        override fun onLost(network: Network) = use(null)
+        private fun use(id: Long?) {
+            if (id == current) return
+            current = id
+            app.broker.network(id)
+            if (id != null) app.scope.launch { app.broker.check() }
+        }
     }
     /** The calendar says when anything on it changes, often several times in a row. */
     private val changes = Channel<Unit>(Channel.CONFLATED)
@@ -44,7 +57,7 @@ class KapsService : LifecycleService() {
     override fun onCreate() {
         super.onCreate()
         val notices = Notices(this)
-        val quiet = notices.connection()
+        val quiet = notices.connection(listening = false)
         if (Build.VERSION.SDK_INT >= 34) startForeground(Notices.CONNECTION, quiet, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         else startForeground(Notices.CONNECTION, quiet)
         getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(network)
@@ -61,6 +74,7 @@ class KapsService : LifecycleService() {
                 }
             }
         }
+        lifecycleScope.launch { app.broker.link.collect { notices.link(it) } }
         // Each new connection gets the list, and so does every change to the calendar while meetings are on.
         lifecycleScope.launch { app.broker.link.collect { if (it == Link.CONNECTED) app.sendMeetings(force = true) } }
         lifecycleScope.launch {
@@ -99,7 +113,7 @@ class KapsService : LifecycleService() {
     }
 }
 
-/** The app's notifications: the quiet one Android asks for, and the summon. */
+/** The app's notifications: the quiet one Android asks for, the summon, and a broker that can't be reached. */
 class Notices(private val context: Context) {
     private val manager = context.getSystemService(NotificationManager::class.java)
 
@@ -112,27 +126,42 @@ class Notices(private val context: Context) {
             description = "When someone calls you from the iPod."
             enableVibration(true)
         })
+        manager.createNotificationChannel(NotificationChannel("trouble", "Connection problems", NotificationManager.IMPORTANCE_DEFAULT).apply {
+            description = "When Kaps can't reach the broker and needs you to reconnect."
+        })
     }
 
-    private fun open() = PendingIntent.getActivity(
-        context, 0, Intent(context, MainActivity::class.java).putExtra(MainActivity.IPOD, true).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+    private fun open(screen: Screen) = PendingIntent.getActivity(
+        context, screen.ordinal, Intent(context, MainActivity::class.java).putExtra(MainActivity.OPEN, screen.name).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
-    fun connection(): Notification = NotificationCompat.Builder(context, "connection")
-        .setSmallIcon(R.drawable.ic_bell).setContentTitle("Listening for summons").setContentIntent(open())
+    fun connection(listening: Boolean): Notification = NotificationCompat.Builder(context, "connection")
+        .setSmallIcon(R.drawable.ic_bell).setContentTitle(if (listening) "Listening for summons" else "Not connected").setContentIntent(open(Screen.DEVICES))
         .setOngoing(true).setSilent(true).setPriority(NotificationCompat.PRIORITY_MIN).build()
+
+    private val allowed get() = Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
+    /** Keeps the quiet notification true, and tells the owner about a broker that needs them to reconnect. */
+    fun link(link: Link) {
+        manager.notify(CONNECTION, connection(listening = link == Link.CONNECTED))
+        if (link != Link.FAILED) manager.cancel(TROUBLE)
+        else if (allowed) manager.notify(TROUBLE, NotificationCompat.Builder(context, "trouble")
+            .setSmallIcon(R.drawable.ic_bell).setContentTitle("Kaps can't reach the broker")
+            .setContentText("Summons won't arrive. Tap to reconnect.")
+            .setContentIntent(open(Screen.DEVICES)).setAutoCancel(true).setColor(0xFFFF9500.toInt()).build())
+    }
 
     /** Returns false when Android doesn't allow it. */
     fun summon(summon: Summon, ring: Boolean, text: String = "Someone is calling you from the iPod"): Boolean {
-        if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return false
+        if (!allowed) return false
         val clear = PendingIntent.getBroadcast(
             context, 0, Intent(context, ClearReceiver::class.java).putExtra(ClearReceiver.ID, summon.id).putExtra(ClearReceiver.AT, summon.at),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         manager.notify(SUMMON, NotificationCompat.Builder(context, "summon")
             .setSmallIcon(R.drawable.ic_bell).setContentTitle("You've been summoned").setContentText(text)
-            .setContentIntent(open()).addAction(0, "Clear", clear)
+            .setContentIntent(open(Screen.IPOD)).addAction(0, "Clear", clear)
             .setPriority(NotificationCompat.PRIORITY_HIGH).setCategory(NotificationCompat.CATEGORY_CALL)
             .setColor(0xFFFF9500.toInt()).setOngoing(true).setSilent(!ring).build())
         return true
@@ -143,6 +172,7 @@ class Notices(private val context: Context) {
     companion object {
         const val CONNECTION = 1
         const val SUMMON = 2
+        const val TROUBLE = 3
     }
 }
 
@@ -169,6 +199,7 @@ class CheckReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         schedule(context)
         val app = context.applicationContext as KapsApp
+        if (app.broker.link.value != Link.CONNECTED) return
         val pending = goAsync()
         app.scope.launch {
             withTimeoutOrNull(AWAKE_MS) {

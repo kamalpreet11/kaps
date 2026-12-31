@@ -33,7 +33,13 @@ Every calendar on the phone counts at first. To pick, tap **Choose** beside **Ca
 
 All-day events, ones you declined, cancelled ones and ones marked free don't count. Under the calendars the app shows the next meeting the iPod will hear of and when it last sent the list ("Sent to the iPod at 11:52 PM"). Turning the switch off clears the iPod's list, which also ends an amber screen.
 
-If the iPod is locked or away, it takes the changes the next time it connects. Android keeps a quiet "Listening for summons" notification up while the app runs.
+If the iPod is locked or away, it takes the changes the next time it connects. Android keeps a quiet "Listening for summons" notification up while the app runs. It says "Not connected" when the app has no connection.
+
+### When the broker can't be reached
+
+Kaps tries once. If that fails, or the connection drops later, you get a "Kaps can't reach the broker" notification and Kaps stops trying, which saves the battery. Summons and meetings don't get through until you reconnect. Tap the notification to open Devices, then tap **Reconnect**. If the broker still doesn't answer, the notification comes back.
+
+You don't need to do anything when the phone loses its internet or moves between Wi-Fi and mobile data. Kaps connects once the new network works.
 
 ## Setting it up
 
@@ -75,6 +81,7 @@ You need the iPod's broker login in `kaps.conf` ([Connecting Kaps to the platfor
 | The phone says the iPod is "Offline or locked" | Unlock the iPod with Kaps in front |
 | "Couldn't clear it" on the phone | The phone is offline. The summon stays until you try again |
 | The switch for meetings turns itself off | The app has no calendar access. Allow it in the phone's settings for Kaps |
+| "Kaps can't reach the broker" on the phone | Check that the broker is running on the platform, then tap **Reconnect** in the app |
 | Summons arrive late | Allow background use in the app's Settings. Some phones also have a battery setting of their own for each app |
 | The app says the file has no certificate or key | Make the bundle again with `bin/mqtt-ca bundle` |
 
